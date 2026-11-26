@@ -1,0 +1,37 @@
+server:
+  port: 0  # Random port for tests
+
+spring:
+  application:
+    name: hotelease-test
+
+  datasource:
+    url: jdbc:tc:mysql:8.0:///hoteleas_test_db
+    username: root
+    password: test
+    driver-class-name: com.mysql.cj.jdbc.Driver
+
+  jpa:
+    hibernate:
+      ddl-auto: create-drop
+    show-sql: false
+    properties:
+      hibernate:
+        format_sql: true
+        dialect: org.hibernate.dialect.MySQLDialect
+
+  flyway:
+    enabled: false  # Use Hibernate DDL for tests
+
+# JWT Configuration for tests
+jwt:
+  secret: test-secret-key-for-testing-purposes-only-min-32-chars
+  access-token-expiry: 3600000      # 1 hour
+  refresh-token-expiry: 86400000    # 1 day
+  issuer: hotelease-test
+
+# Disable logging for tests
+logging:
+  level:
+    com.hotelease: INFO
+    org.springframework.security: WARN

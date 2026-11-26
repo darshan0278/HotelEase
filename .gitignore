@@ -1,0 +1,38 @@
+# Dependencies
+node_modules
+target/
+.mvn/
+*.gradle
+
+# Environment variables
+.env
+.env.local
+.env.*.local
+*.env.example
+
+# Build outputs
+/dist
+/.vite
+/build
+
+# IDE files
+.idea/
+.vscode/
+*.code-workspace
+
+# Database
+*.sql
+
+# PDFs and docs generated during development
+
+# Swagger/OpenAPI specs (generated)
+swagger.json
+openapi.json
+
+# Logs
+*.log
+
+# OS
+.DS_Store
+Linux
+macOS/*
