@@ -48,7 +48,7 @@ Spring Security checks a signed JWT and enforces customer and admin permissions.
 
 - Run `mvn test` in `backend` with Docker running for Testcontainers. Alternatively set the test datasource URL, username, password and driver with `SPRING_DATASOURCE_*` variables pointing at a disposable MySQL schema. The tests create and remove fixtures.
 - Run `npm run build` and `npm audit` in `frontend`.
-- For browser tests, start both servers with sample inventory, run `npx playwright install chromium`, then `npm test`. Set `HOTELEASE_TEST_BROWSER=msedge` to use a local Edge installation. Use a disposable application database for browser tests.
+- For browser tests, start both servers with sample inventory, run `npx playwright install chromium`, then `npm test`. Set `HOTELEASE_TEST_BROWSER=msedge` to use a local Edge installation. Use a disposable application database for browser tests. Set HOTELEASE_TEST_ADMIN_EMAIL and HOTELEASE_TEST_ADMIN_PASSWORD locally to include the admin workflow.
 - Import the [Postman collection](docs/hotelease.postman_collection.json) and keep its cookie jar enabled.
 
 See the [phase roadmap](docs/project-plan.md), [database design](docs/database-design.md), [API documentation](docs/api-documentation.md), [free-tier deployment guide](docs/deployment-guide.md), and [interview guide](docs/interview-guide.md).

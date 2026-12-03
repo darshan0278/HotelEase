@@ -10,7 +10,8 @@ const BookingsPage = () => {
   const [error, setError] = useState('');
   const [statusFilter, setStatusFilter] = useState('');
   const [search, setSearch] = useState('');
-  const [page, setPage] = useState(1);
+  const [page, setPage] = useState(0);
+  const [last, setLast] = useState(true);
   const [selectedBooking, setSelectedBooking] = useState(null);
 
   useEffect(() => {
@@ -20,6 +21,7 @@ const BookingsPage = () => {
       try {
         const response = await api.bookings.list(page, 20, statusFilter);
         setBookings(response.data.content);
+        setLast(response.data.last);
         setLoading(false);
       } catch (err) {
         setError('Failed to load bookings');
@@ -203,13 +205,13 @@ const BookingsPage = () => {
           <div className="flex space-x-2">
             <button
               onClick={() => setPage(page - 1)}
-              disabled={page === 1}
+              disabled={page === 0}
               className="px-3 py-1 text-sm border border-gray-300 rounded hover:bg-gray-100 disabled:opacity-50"
             >
               Previous
             </button>
             <button
-              onClick={() => setPage(page + 1)}
+              onClick={() => setPage(page + 1)} disabled={last}
               className="px-3 py-1 text-sm border border-gray-300 rounded hover:bg-gray-100"
             >
               Next

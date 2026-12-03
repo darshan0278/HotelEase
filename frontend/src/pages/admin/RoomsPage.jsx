@@ -6,6 +6,7 @@ import { FaPlus, FaEdit, FaTrash, FaTimes } from 'react-icons/fa';
 const RoomsPage = () => {
   const { isAuthenticated } = useAuth();
   const [rooms, setRooms] = useState([]);
+  const [hotels, setHotels] = useState([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
   const [hotelId, setHotelId] = useState('');
@@ -29,11 +30,24 @@ const RoomsPage = () => {
   });
 
   useEffect(() => {
+    if (!isAuthenticated) return;
+    let active = true;
+    api.hotels.list(0, 100).then(({ data }) => {
+      if (active) setHotels(data.content);
+    }).catch(() => {
+      if (active) setError('Failed to load hotels');
+    }).finally(() => {
+      if (active) setLoading(false);
+    });
+    return () => { active = false; };
+  }, [isAuthenticated]);
+
+  useEffect(() => {
     if (!isAuthenticated || !hotelId) return;
 
     const fetchRooms = async () => {
       try {
-        const response = await api.rooms.list(hotelId, 1, 20, typeFilter, minPriceFilter, maxPriceFilter);
+        const response = await api.rooms.list(hotelId, 0, 20, typeFilter, minPriceFilter, maxPriceFilter);
         setRooms(response.data.content);
         setLoading(false);
       } catch (err) {
@@ -67,7 +81,7 @@ const RoomsPage = () => {
         viewType: '',
       });
       setEditingRoom(null);
-      const response = await api.rooms.list(hotelId, 1, 20, typeFilter, minPriceFilter, maxPriceFilter);
+      const response = await api.rooms.list(hotelId, 0, 20, typeFilter, minPriceFilter, maxPriceFilter);
       setRooms(response.data.content);
     } catch (err) {
       alert('Failed to save room');
@@ -102,10 +116,10 @@ const RoomsPage = () => {
     }
   };
 
-  if (!isAuthenticated || !hotelId) {
+  if (!isAuthenticated) {
     return (
       <div className="text-center py-12">
-        <p className="text-gray-500">Please login as admin and select a hotel</p>
+        <p className="text-gray-500">Please log in as an administrator</p>
       </div>
     );
   }
@@ -115,7 +129,15 @@ const RoomsPage = () => {
       <div className="flex items-center justify-between">
         <div>
           <h1 className="text-2xl font-bold text-gray-900">Room Management</h1>
-          <p className="text-gray-500">Manage rooms for Hotel ID: {hotelId}</p>
+          <label htmlFor="room-hotel">Hotel</label>
+            <select id="room-hotel" className="form-select" value={hotelId} onChange={(event) => {
+              setRooms([]);
+              setError('');
+              setHotelId(event.target.value);
+            }}>
+              <option value="">Choose a hotel</option>
+              {hotels.map((hotel) => <option key={hotel.id} value={hotel.id}>{hotel.name}</option>)}
+            </select>
         </div>
         <button
           onClick={() => {

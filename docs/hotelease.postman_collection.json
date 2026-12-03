@@ -1,284 +1,502 @@
 {
-  "info": {
-    "name": "HotelEase local workflow",
-    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json",
-    "description": "Keep cookies enabled. Run CSRF first and after clearing cookies. Populate dates and IDs before reserving."
-  },
-  "variable": [
-    {
-      "key": "baseUrl",
-      "value": "http://localhost:8080"
-    },
-    {
-      "key": "email",
-      "value": ""
-    },
-    {
-      "key": "password",
-      "value": ""
-    },
-    {
-      "key": "hotelId",
-      "value": "1"
-    },
-    {
-      "key": "roomId",
-      "value": "1"
-    },
-    {
-      "key": "bookingId",
-      "value": ""
-    },
-    {
-      "key": "checkIn",
-      "value": ""
-    },
-    {
-      "key": "checkOut",
-      "value": ""
-    },
-    {
-      "key": "csrf",
-      "value": ""
-    }
-  ],
-  "item": [
-    {
-      "name": "Health",
-      "request": {
-        "method": "GET",
-        "header": [],
-        "url": "{{baseUrl}}/actuator/health"
-      }
-    },
-    {
-      "name": "Get CSRF token",
-      "request": {
-        "method": "GET",
-        "header": [],
-        "url": "{{baseUrl}}/api/auth/csrf"
-      },
-      "event": [
-        {
-          "listen": "test",
-          "script": {
-            "type": "text/javascript",
-            "exec": [
-              "pm.collectionVariables.set('csrf', pm.response.json().token);"
-            ]
-          }
-        }
-      ]
-    },
-    {
-      "name": "Register customer",
-      "request": {
-        "method": "POST",
-        "header": [
-          {
-            "key": "Content-Type",
-            "value": "application/json"
-          },
-          {
-            "key": "X-XSRF-TOKEN",
-            "value": "{{csrf}}"
-          }
-        ],
-        "url": "{{baseUrl}}/api/auth/register",
-        "body": {
-          "mode": "raw",
-          "raw": "{\n  \"fullName\": \"Postman Customer\",\n  \"email\": \"{{email}}\",\n  \"password\": \"{{password}}\"\n}"
-        }
-      }
-    },
-    {
-      "name": "Login",
-      "request": {
-        "method": "POST",
-        "header": [
-          {
-            "key": "Content-Type",
-            "value": "application/json"
-          },
-          {
-            "key": "X-XSRF-TOKEN",
-            "value": "{{csrf}}"
-          }
-        ],
-        "url": "{{baseUrl}}/api/auth/login",
-        "body": {
-          "mode": "raw",
-          "raw": "{\n  \"email\": \"{{email}}\",\n  \"password\": \"{{password}}\"\n}"
-        }
-      }
-    },
-    {
-      "name": "Current user",
-      "request": {
-        "method": "GET",
-        "header": [],
-        "url": "{{baseUrl}}/api/auth/me"
-      }
-    },
-    {
-      "name": "Search hotels",
-      "request": {
-        "method": "GET",
-        "header": [],
-        "url": "{{baseUrl}}/api/hotels/search?q=Mumbai"
-      }
-    },
-    {
-      "name": "Rooms",
-      "request": {
-        "method": "GET",
-        "header": [],
-        "url": "{{baseUrl}}/api/hotels/{{hotelId}}/rooms"
-      }
-    },
-    {
-      "name": "Availability",
-      "request": {
-        "method": "GET",
-        "header": [],
-        "url": "{{baseUrl}}/api/hotels/{{hotelId}}/rooms/{{roomId}}/availability?checkIn={{checkIn}}&checkOut={{checkOut}}"
-      }
-    },
-    {
-      "name": "Reserve",
-      "request": {
-        "method": "POST",
-        "header": [
-          {
-            "key": "Content-Type",
-            "value": "application/json"
-          },
-          {
-            "key": "X-XSRF-TOKEN",
-            "value": "{{csrf}}"
-          }
-        ],
-        "url": "{{baseUrl}}/api/bookings",
-        "body": {
-          "mode": "raw",
-          "raw": "{\n  \"roomId\": \"{{roomId}}\",\n  \"checkIn\": \"{{checkIn}}\",\n  \"checkOut\": \"{{checkOut}}\",\n  \"guests\": 1\n}"
-        }
-      },
-      "event": [
-        {
-          "listen": "test",
-          "script": {
-            "type": "text/javascript",
-            "exec": [
-              "if (pm.response.code === 201) pm.collectionVariables.set('bookingId', pm.response.json().id);"
-            ]
-          }
-        }
-      ]
-    },
-    {
-      "name": "Initiate simulation",
-      "request": {
-        "method": "POST",
-        "header": [
-          {
-            "key": "Content-Type",
-            "value": "application/json"
-          },
-          {
-            "key": "X-XSRF-TOKEN",
-            "value": "{{csrf}}"
-          }
-        ],
-        "url": "{{baseUrl}}/api/bookings/{{bookingId}}/payments",
-        "body": {
-          "mode": "raw",
-          "raw": "{\n  \"method\": \"TEST_CARD\"\n}"
-        }
-      }
-    },
-    {
-      "name": "Approve simulation",
-      "request": {
-        "method": "POST",
-        "header": [
-          {
-            "key": "Content-Type",
-            "value": "application/json"
-          },
-          {
-            "key": "X-XSRF-TOKEN",
-            "value": "{{csrf}}"
-          }
-        ],
-        "url": "{{baseUrl}}/api/bookings/{{bookingId}}/payments/process",
-        "body": {
-          "mode": "raw",
-          "raw": "{\n  \"method\": \"TEST_CARD\",\n  \"outcome\": \"APPROVED\"\n}"
-        }
-      }
-    },
-    {
-      "name": "Booking history",
-      "request": {
-        "method": "GET",
-        "header": [],
-        "url": "{{baseUrl}}/api/bookings/my"
-      }
-    },
-    {
-      "name": "Cancel reservation",
-      "request": {
-        "method": "PUT",
-        "header": [
-          {
-            "key": "Content-Type",
-            "value": "application/json"
-          },
-          {
-            "key": "X-XSRF-TOKEN",
-            "value": "{{csrf}}"
-          }
-        ],
-        "url": "{{baseUrl}}/api/bookings/{{bookingId}}/cancel"
-      }
-    },
-    {
-      "name": "Public reviews",
-      "request": {
-        "method": "GET",
-        "header": [],
-        "url": "{{baseUrl}}/api/hotels/{{hotelId}}/reviews"
-      }
-    },
-    {
-      "name": "Admin dashboard",
-      "request": {
-        "method": "GET",
-        "header": [],
-        "url": "{{baseUrl}}/api/admin/dashboard"
-      }
-    },
-    {
-      "name": "Logout",
-      "request": {
-        "method": "POST",
-        "header": [
-          {
-            "key": "Content-Type",
-            "value": "application/json"
-          },
-          {
-            "key": "X-XSRF-TOKEN",
-            "value": "{{csrf}}"
-          }
-        ],
-        "url": "{{baseUrl}}/api/auth/logout",
-        "body": {
-          "mode": "raw",
-          "raw": "{}"
-        }
-      }
-    }
-  ]
+    "info":  {
+                 "name":  "HotelEase local workflow",
+                 "schema":  "https://schema.getpostman.com/json/collection/v2.1.0/collection.json",
+                 "description":  "Run locally against disposable data. Keep the cookie jar enabled for reads. Mutation requests also use session values obtained by this collection and cleared at the end. Populate dates and IDs before booking."
+             },
+    "variable":  [
+                     {
+                         "key":  "baseUrl",
+                         "value":  "http://localhost:8080"
+                     },
+                     {
+                         "key":  "email",
+                         "value":  ""
+                     },
+                     {
+                         "key":  "password",
+                         "value":  ""
+                     },
+                     {
+                         "key":  "hotelId",
+                         "value":  "1"
+                     },
+                     {
+                         "key":  "roomId",
+                         "value":  "1"
+                     },
+                     {
+                         "key":  "bookingId",
+                         "value":  ""
+                     },
+                     {
+                         "key":  "checkIn",
+                         "value":  ""
+                     },
+                     {
+                         "key":  "checkOut",
+                         "value":  ""
+                     },
+                     {
+                         "key":  "csrf",
+                         "value":  ""
+                     },
+                     {
+                         "key":  "csrfCookie",
+                         "value":  ""
+                     },
+                     {
+                         "key":  "accessCookie",
+                         "value":  ""
+                     }
+                 ],
+    "item":  [
+                 {
+                     "name":  "Health",
+                     "request":  {
+                                     "method":  "GET",
+                                     "header":  [
+
+                                                ],
+                                     "url":  "{{baseUrl}}/actuator/health"
+                                 },
+                     "event":  [
+                                   {
+                                       "script":  {
+                                                      "exec":  [
+                                                                   "pm.test(\u0027HTTP 200\u0027, () =\u003e pm.response.to.have.status(200));"
+                                                               ],
+                                                      "type":  "text/javascript"
+                                                  },
+                                       "listen":  "test"
+                                   }
+                               ]
+                 },
+                 {
+                     "name":  "Get CSRF token",
+                     "request":  {
+                                     "method":  "GET",
+                                     "header":  [
+
+                                                ],
+                                     "url":  "{{baseUrl}}/api/auth/csrf"
+                                 },
+                     "event":  [
+                                   {
+                                       "listen":  "test",
+                                       "script":  {
+                                                      "type":  "text/javascript",
+                                                      "exec":  [
+                                                                   "pm.collectionVariables.set(\u0027csrf\u0027, pm.response.json().token);",
+                                                                   "pm.test(\u0027HTTP 200\u0027, () =\u003e pm.response.to.have.status(200));",
+                                                                   "const xsrf = pm.response.headers.all().find(h =\u003e h.key.toLowerCase() === \u0027set-cookie\u0027 \u0026\u0026 h.value.startsWith(\u0027XSRF-TOKEN=\u0027));",
+                                                                   "if (xsrf) pm.collectionVariables.set(\u0027csrfCookie\u0027, xsrf.value.split(\u0027;\u0027)[0].slice(\u0027XSRF-TOKEN=\u0027.length));"
+                                                               ]
+                                                  }
+                                   }
+                               ]
+                 },
+                 {
+                     "name":  "Register customer",
+                     "request":  {
+                                     "method":  "POST",
+                                     "header":  [
+                                                    {
+                                                        "key":  "Content-Type",
+                                                        "value":  "application/json"
+                                                    },
+                                                    {
+                                                        "key":  "X-XSRF-TOKEN",
+                                                        "value":  "{{csrf}}"
+                                                    },
+                                                    {
+                                                        "key":  "Cookie",
+                                                        "value":  "XSRF-TOKEN={{csrfCookie}}; access_token={{accessCookie}}"
+                                                    }
+                                                ],
+                                     "url":  "{{baseUrl}}/api/auth/register",
+                                     "body":  {
+                                                  "mode":  "raw",
+                                                  "raw":  "{\n  \"fullName\": \"Postman Customer\",\n  \"email\": \"{{email}}\",\n  \"password\": \"{{password}}\"\n}"
+                                              }
+                                 },
+                     "event":  [
+                                   {
+                                       "script":  {
+                                                      "exec":  [
+                                                                   "pm.test(\u0027HTTP 200\u0027, () =\u003e pm.response.to.have.status(200));",
+                                                                   "if (pm.response.code === 200) pm.collectionVariables.set(\u0027accessCookie\u0027, pm.response.json().accessToken);"
+                                                               ],
+                                                      "type":  "text/javascript"
+                                                  },
+                                       "listen":  "test"
+                                   }
+                               ]
+                 },
+                 {
+                     "name":  "Current user",
+                     "request":  {
+                                     "method":  "GET",
+                                     "header":  [
+
+                                                ],
+                                     "url":  "{{baseUrl}}/api/auth/me"
+                                 },
+                     "event":  [
+                                   {
+                                       "script":  {
+                                                      "exec":  [
+                                                                   "pm.test(\u0027HTTP 200\u0027, () =\u003e pm.response.to.have.status(200));"
+                                                               ],
+                                                      "type":  "text/javascript"
+                                                  },
+                                       "listen":  "test"
+                                   }
+                               ]
+                 },
+                 {
+                     "name":  "Search hotels",
+                     "request":  {
+                                     "method":  "GET",
+                                     "header":  [
+
+                                                ],
+                                     "url":  "{{baseUrl}}/api/hotels/search?q=Mumbai"
+                                 },
+                     "event":  [
+                                   {
+                                       "script":  {
+                                                      "exec":  [
+                                                                   "pm.test(\u0027HTTP 200\u0027, () =\u003e pm.response.to.have.status(200));"
+                                                               ],
+                                                      "type":  "text/javascript"
+                                                  },
+                                       "listen":  "test"
+                                   }
+                               ]
+                 },
+                 {
+                     "name":  "Rooms",
+                     "request":  {
+                                     "method":  "GET",
+                                     "header":  [
+
+                                                ],
+                                     "url":  "{{baseUrl}}/api/hotels/{{hotelId}}/rooms"
+                                 },
+                     "event":  [
+                                   {
+                                       "script":  {
+                                                      "exec":  [
+                                                                   "pm.test(\u0027HTTP 200\u0027, () =\u003e pm.response.to.have.status(200));"
+                                                               ],
+                                                      "type":  "text/javascript"
+                                                  },
+                                       "listen":  "test"
+                                   }
+                               ]
+                 },
+                 {
+                     "name":  "Availability",
+                     "request":  {
+                                     "method":  "GET",
+                                     "header":  [
+
+                                                ],
+                                     "url":  "{{baseUrl}}/api/hotels/{{hotelId}}/rooms/{{roomId}}/availability?checkIn={{checkIn}}\u0026checkOut={{checkOut}}"
+                                 },
+                     "event":  [
+                                   {
+                                       "script":  {
+                                                      "exec":  [
+                                                                   "pm.test(\u0027HTTP 200\u0027, () =\u003e pm.response.to.have.status(200));"
+                                                               ],
+                                                      "type":  "text/javascript"
+                                                  },
+                                       "listen":  "test"
+                                   }
+                               ]
+                 },
+                 {
+                     "name":  "Reserve",
+                     "request":  {
+                                     "method":  "POST",
+                                     "header":  [
+                                                    {
+                                                        "key":  "Content-Type",
+                                                        "value":  "application/json"
+                                                    },
+                                                    {
+                                                        "key":  "X-XSRF-TOKEN",
+                                                        "value":  "{{csrf}}"
+                                                    },
+                                                    {
+                                                        "key":  "Cookie",
+                                                        "value":  "XSRF-TOKEN={{csrfCookie}}; access_token={{accessCookie}}"
+                                                    }
+                                                ],
+                                     "url":  "{{baseUrl}}/api/bookings",
+                                     "body":  {
+                                                  "mode":  "raw",
+                                                  "raw":  "{\n  \"roomId\": \"{{roomId}}\",\n  \"checkIn\": \"{{checkIn}}\",\n  \"checkOut\": \"{{checkOut}}\",\n  \"guests\": 1\n}"
+                                              }
+                                 },
+                     "event":  [
+                                   {
+                                       "listen":  "test",
+                                       "script":  {
+                                                      "type":  "text/javascript",
+                                                      "exec":  [
+                                                                   "if (pm.response.code === 201) pm.collectionVariables.set(\u0027bookingId\u0027, pm.response.json().id);",
+                                                                   "pm.test(\u0027HTTP 201\u0027, () =\u003e pm.response.to.have.status(201));"
+                                                               ]
+                                                  }
+                                   }
+                               ]
+                 },
+                 {
+                     "name":  "Initiate simulation",
+                     "request":  {
+                                     "method":  "POST",
+                                     "header":  [
+                                                    {
+                                                        "key":  "Content-Type",
+                                                        "value":  "application/json"
+                                                    },
+                                                    {
+                                                        "key":  "X-XSRF-TOKEN",
+                                                        "value":  "{{csrf}}"
+                                                    },
+                                                    {
+                                                        "key":  "Cookie",
+                                                        "value":  "XSRF-TOKEN={{csrfCookie}}; access_token={{accessCookie}}"
+                                                    }
+                                                ],
+                                     "url":  "{{baseUrl}}/api/bookings/{{bookingId}}/payments",
+                                     "body":  {
+                                                  "mode":  "raw",
+                                                  "raw":  "{\n  \"method\": \"TEST_CARD\"\n}"
+                                              }
+                                 },
+                     "event":  [
+                                   {
+                                       "script":  {
+                                                      "exec":  [
+                                                                   "pm.test(\u0027HTTP 201\u0027, () =\u003e pm.response.to.have.status(201));"
+                                                               ],
+                                                      "type":  "text/javascript"
+                                                  },
+                                       "listen":  "test"
+                                   }
+                               ]
+                 },
+                 {
+                     "name":  "Approve simulation",
+                     "request":  {
+                                     "method":  "POST",
+                                     "header":  [
+                                                    {
+                                                        "key":  "Content-Type",
+                                                        "value":  "application/json"
+                                                    },
+                                                    {
+                                                        "key":  "X-XSRF-TOKEN",
+                                                        "value":  "{{csrf}}"
+                                                    },
+                                                    {
+                                                        "key":  "Cookie",
+                                                        "value":  "XSRF-TOKEN={{csrfCookie}}; access_token={{accessCookie}}"
+                                                    }
+                                                ],
+                                     "url":  "{{baseUrl}}/api/bookings/{{bookingId}}/payments/process",
+                                     "body":  {
+                                                  "mode":  "raw",
+                                                  "raw":  "{\n  \"method\": \"TEST_CARD\",\n  \"outcome\": \"APPROVED\"\n}"
+                                              }
+                                 },
+                     "event":  [
+                                   {
+                                       "script":  {
+                                                      "exec":  [
+                                                                   "pm.test(\u0027HTTP 200\u0027, () =\u003e pm.response.to.have.status(200));"
+                                                               ],
+                                                      "type":  "text/javascript"
+                                                  },
+                                       "listen":  "test"
+                                   }
+                               ]
+                 },
+                 {
+                     "name":  "Booking history",
+                     "request":  {
+                                     "method":  "GET",
+                                     "header":  [
+
+                                                ],
+                                     "url":  "{{baseUrl}}/api/bookings/my"
+                                 },
+                     "event":  [
+                                   {
+                                       "script":  {
+                                                      "exec":  [
+                                                                   "pm.test(\u0027HTTP 200\u0027, () =\u003e pm.response.to.have.status(200));"
+                                                               ],
+                                                      "type":  "text/javascript"
+                                                  },
+                                       "listen":  "test"
+                                   }
+                               ]
+                 },
+                 {
+                     "name":  "Cancel reservation",
+                     "request":  {
+                                     "method":  "PUT",
+                                     "header":  [
+                                                    {
+                                                        "key":  "Content-Type",
+                                                        "value":  "application/json"
+                                                    },
+                                                    {
+                                                        "key":  "X-XSRF-TOKEN",
+                                                        "value":  "{{csrf}}"
+                                                    },
+                                                    {
+                                                        "key":  "Cookie",
+                                                        "value":  "XSRF-TOKEN={{csrfCookie}}; access_token={{accessCookie}}"
+                                                    }
+                                                ],
+                                     "url":  "{{baseUrl}}/api/bookings/{{bookingId}}/cancel"
+                                 },
+                     "event":  [
+                                   {
+                                       "script":  {
+                                                      "exec":  [
+                                                                   "pm.test(\u0027HTTP 200\u0027, () =\u003e pm.response.to.have.status(200));"
+                                                               ],
+                                                      "type":  "text/javascript"
+                                                  },
+                                       "listen":  "test"
+                                   }
+                               ]
+                 },
+                 {
+                     "name":  "Public reviews",
+                     "request":  {
+                                     "method":  "GET",
+                                     "header":  [
+
+                                                ],
+                                     "url":  "{{baseUrl}}/api/hotels/{{hotelId}}/reviews"
+                                 },
+                     "event":  [
+                                   {
+                                       "script":  {
+                                                      "exec":  [
+                                                                   "pm.test(\u0027HTTP 200\u0027, () =\u003e pm.response.to.have.status(200));"
+                                                               ],
+                                                      "type":  "text/javascript"
+                                                  },
+                                       "listen":  "test"
+                                   }
+                               ]
+                 },
+                 {
+                     "name":  "Admin dashboard",
+                     "request":  {
+                                     "method":  "GET",
+                                     "header":  [
+
+                                                ],
+                                     "url":  "{{baseUrl}}/api/admin/dashboard"
+                                 },
+                     "event":  [
+                                   {
+                                       "script":  {
+                                                      "exec":  [
+                                                                   "pm.test(\u0027HTTP 403\u0027, () =\u003e pm.response.to.have.status(403));"
+                                                               ],
+                                                      "type":  "text/javascript"
+                                                  },
+                                       "listen":  "test"
+                                   }
+                               ]
+                 },
+                 {
+                     "name":  "Logout",
+                     "request":  {
+                                     "method":  "POST",
+                                     "header":  [
+                                                    {
+                                                        "key":  "Content-Type",
+                                                        "value":  "application/json"
+                                                    },
+                                                    {
+                                                        "key":  "X-XSRF-TOKEN",
+                                                        "value":  "{{csrf}}"
+                                                    },
+                                                    {
+                                                        "key":  "Cookie",
+                                                        "value":  "XSRF-TOKEN={{csrfCookie}}; access_token={{accessCookie}}"
+                                                    }
+                                                ],
+                                     "url":  "{{baseUrl}}/api/auth/logout",
+                                     "body":  {
+                                                  "mode":  "raw",
+                                                  "raw":  "{}"
+                                              }
+                                 },
+                     "event":  [
+                                   {
+                                       "script":  {
+                                                      "exec":  [
+                                                                   "pm.test(\u0027HTTP 200\u0027, () =\u003e pm.response.to.have.status(200));",
+                                                                   "pm.collectionVariables.unset(\u0027accessCookie\u0027);"
+                                                               ],
+                                                      "type":  "text/javascript"
+                                                  },
+                                       "listen":  "test"
+                                   }
+                               ]
+                 },
+                 {
+                     "name":  "Login",
+                     "request":  {
+                                     "method":  "POST",
+                                     "header":  [
+                                                    {
+                                                        "key":  "Content-Type",
+                                                        "value":  "application/json"
+                                                    },
+                                                    {
+                                                        "key":  "X-XSRF-TOKEN",
+                                                        "value":  "{{csrf}}"
+                                                    },
+                                                    {
+                                                        "key":  "Cookie",
+                                                        "value":  "XSRF-TOKEN={{csrfCookie}}; access_token={{accessCookie}}"
+                                                    }
+                                                ],
+                                     "url":  "{{baseUrl}}/api/auth/login",
+                                     "body":  {
+                                                  "mode":  "raw",
+                                                  "raw":  "{\n  \"email\": \"{{email}}\",\n  \"password\": \"{{password}}\"\n}"
+                                              }
+                                 },
+                     "event":  [
+                                   {
+                                       "script":  {
+                                                      "exec":  [
+                                                                   "pm.test(\u0027HTTP 200\u0027, () =\u003e pm.response.to.have.status(200));",
+                                                                   "if (pm.response.code === 200) pm.collectionVariables.set(\u0027accessCookie\u0027, pm.response.json().accessToken);",
+                                                                   "pm.collectionVariables.unset(\u0027accessCookie\u0027);",
+                                                                   "pm.collectionVariables.unset(\u0027csrfCookie\u0027);",
+                                                                   "pm.collectionVariables.unset(\u0027csrf\u0027);"
+                                                               ],
+                                                      "type":  "text/javascript"
+                                                  },
+                                       "listen":  "test"
+                                   }
+                               ]
+                 }
+             ]
 }

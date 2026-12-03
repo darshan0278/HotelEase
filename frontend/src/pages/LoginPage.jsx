@@ -42,8 +42,8 @@ const LoginPage = ({ admin = false }) => {
     }
 
     try {
-      await login(email, password);
-      navigate('/');
+      const result = await login(email, password);
+      navigate(admin && result.user?.role === 'ADMIN' ? '/admin' : '/');
     } catch {
       setError('Invalid email or password. Please try again.');
     } finally {

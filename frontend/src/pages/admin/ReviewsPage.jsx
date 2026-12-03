@@ -9,7 +9,8 @@ const ReviewsPage = () => {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
   const [statusFilter, setStatusFilter] = useState('all');
-  const [page, setPage] = useState(1);
+  const [page, setPage] = useState(0);
+  const [last, setLast] = useState(true);
 
   useEffect(() => {
     if (!isAuthenticated) return;
@@ -18,6 +19,7 @@ const ReviewsPage = () => {
       try {
         const response = await api.reviews.list(page, 20);
         setReviews(response.data.content);
+        setLast(response.data.last);
         setLoading(false);
       } catch (err) {
         setError('Failed to load reviews');
@@ -192,13 +194,13 @@ const ReviewsPage = () => {
           <div className="flex space-x-2">
             <button
               onClick={() => setPage(page - 1)}
-              disabled={page === 1}
+              disabled={page === 0}
               className="px-3 py-1 text-sm border border-gray-300 rounded hover:bg-gray-100 disabled:opacity-50"
             >
               Previous
             </button>
             <button
-              onClick={() => setPage(page + 1)}
+              onClick={() => setPage(page + 1)} disabled={last}
               className="px-3 py-1 text-sm border border-gray-300 rounded hover:bg-gray-100"
             >
               Next

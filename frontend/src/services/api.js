@@ -108,8 +108,8 @@ api.hotels = {
 };
 
 api.rooms = {
-  list: (hotelId, page = 0, size = 20) =>
-    api.get(`/admin/rooms/${hotelId}?page=${page}&size=${size}`),
+  list: (hotelId, page = 0, size = 20, type, minPrice, maxPrice) =>
+    api.get(`/admin/rooms/${hotelId}`, { params: { page, size, type: type || undefined, minPrice: minPrice || undefined, maxPrice: maxPrice || undefined } }),
   create: (hotelId, data) => api.post(`/admin/rooms/${hotelId}`, data),
   update: (roomId, data) => api.put(`/admin/rooms/${roomId}`, data),
   delete: (roomId) => api.delete(`/admin/rooms/${roomId}`),

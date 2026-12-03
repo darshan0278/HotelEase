@@ -9,7 +9,8 @@ const HotelsPage = () => {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
   const [search, setSearch] = useState('');
-  const [page, setPage] = useState(1);
+  const [page, setPage] = useState(0);
+  const [last, setLast] = useState(true);
   const [showModal, setShowModal] = useState(false);
   const [editingHotel, setEditingHotel] = useState(null);
 
@@ -33,8 +34,9 @@ const HotelsPage = () => {
 
     const fetchHotels = async () => {
       try {
-        const response = await api.hotels.list(page, 20, 'name');
+        const response = await api.hotels.list(page, 20);
         setHotels(response.data.content);
+        setLast(response.data.last);
         setLoading(false);
       } catch (err) {
         setError('Failed to load hotels');
@@ -70,8 +72,9 @@ const HotelsPage = () => {
       });
       setEditingHotel(null);
       // Refresh hotels
-      const response = await api.hotels.list(page, 20, 'name');
+      const response = await api.hotels.list(page, 20);
       setHotels(response.data.content);
+      setLast(response.data.last);
     } catch (err) {
       alert('Failed to save hotel');
     }
@@ -225,13 +228,13 @@ const HotelsPage = () => {
           <div className="flex space-x-2">
             <button
               onClick={() => setPage(page - 1)}
-              disabled={page === 1}
+              disabled={page === 0}
               className="px-3 py-1 text-sm border border-gray-300 rounded hover:bg-gray-100 disabled:opacity-50"
             >
               Previous
             </button>
             <button
-              onClick={() => setPage(page + 1)}
+              onClick={() => setPage(page + 1)} disabled={last}
               className="px-3 py-1 text-sm border border-gray-300 rounded hover:bg-gray-100"
             >
               Next

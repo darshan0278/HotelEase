@@ -43,6 +43,7 @@ public class SecurityConfig {
     @Bean
     public SecurityFilterChain filterChain(HttpSecurity http) throws Exception {
         CookieCsrfTokenRepository csrfTokens = new CookieCsrfTokenRepository();
+        csrfTokens.setCookieMaxAge(86400);
         csrfTokens.setCookieCustomizer(cookie -> cookie
                 .httpOnly(true)
                 .secure(cookieConfig.isSecure())
