@@ -1,110 +1,138 @@
 import axios from 'axios';
-import { useAuth } from '../context/AuthContext';
 
-// Axios instance with credentialed requests for HttpOnly cookie auth
-const api = axios.create({
-  baseURL: import.meta.env.VITE_API_BASE_URL || 'http://localhost:8080/api',
-  withCredentials: true, // Send HttpOnly cookies with requests
+export const api = axios.create({
+  baseURL: import.meta.env.VITE_API_BASE_URL || '/api',
+  withCredentials: true,
   headers: {
     'Content-Type': 'application/json',
   },
-);
+});
 
-// Centralized error handling
+api.interceptors.request.use(async (config) => {
+  if (['post', 'put', 'patch', 'delete'].includes(config.method)) {
+    const { data: csrf } = await api.get('/auth/csrf');
+    config.headers.set(csrf.headerName, csrf.token);
+  }
+  return config;
+});
+
 api.interceptors.response.use(
   (response) => response,
   (error) => {
-    // Handle authentication errors (401)
     if (error.response && error.response.status === 401) {
-      // Could redirect to login or clear auth state
       console.error('Authentication error - token may have expired');
     }
-
-    // Handle 403 forbidden errors
     if (error.response && error.response.status === 403) {
       console.error('Forbidden - insufficient permissions');
     }
-
-    // Handle network errors
     if (!error.response) {
-      console.error('Network error - please check your connection');
+      console.error('Network error - backend may be offline');
     }
-
     return Promise.reject(error);
   }
 );
 
-export default api;
-
-// Helper functions for API calls
-export const get = async (endpoint) => {
-  return api.get(endpoint);
-};
-
-export const post = async (endpoint, data) => {
-  return api.post(endpoint, data);
-};
-
-export const put = async (endpoint, data) => {
-  return api.put(endpoint, data);
-};
-
-export const del = async (endpoint) => {
-  return api.delete(endpoint);
-};
-
-// Specific API methods for HotelEase
 export const hotelApi = {
-  list: (page = 1, size = 20, sort = 'name') =>
+  list: (page = 0, size = 20, sort = 'name') =>
     api.get(`/hotels?page=${page}&size=${size}&sort=${sort}`),
-
-  detail: (hotelId) => api.get(`/hotels/${hotId}`),
-
-  search: (query, page = 1, size = 20) =>
-    api.get(`/hotels/search?q=${query}&page=${page}&size=${size}`),
-
-  rooms: (hotelId, page = 1, size = 20, type, minPrice, maxPrice) => {
-    const params = new URLSearchParams();
+  detail: (hotelId) => api.get(`/hotels/${hotelId}`),
+  search: (query, page = 0, size = 20) =>
+    api.get(`/hotels/search?q=${encodeURIComponent(query)}&page=${page}&size=${size}`),
+  rooms: (hotelId, page = 0, size = 20, type, minPrice, maxPrice) => {
+    const params = new URLSearchParams({ page: String(page), size: String(size) });
     if (type) params.append('type', type);
-    if (minPrice) params.append('minPrice', minPrice.toString());
-    if (maxPrice) params.append('maxPrice', maxPrice.toString());
+    if (minPrice != null) params.append('minPrice', String(minPrice));
+    if (maxPrice != null) params.append('maxPrice', String(maxPrice));
     return api.get(`/hotels/${hotelId}/rooms?${params.toString()}`);
   },
 };
 
+export const roomApi = {
+  listByHotel: (hotelId, page = 0, size = 20, filters = {}) =>
+    api.get(`/hotels/${hotelId}/rooms`, { params: { ...filters, page, size } }),
+  detail: (hotelId, roomId) => api.get(`/hotels/${hotelId}/rooms/${roomId}`),
+};
+
 export const bookingApi = {
-  myBookings: (page = 1, size = 20) =>
+  myBookings: (page = 0, size = 20) =>
     api.get(`/bookings/my?page=${page}&size=${size}`),
-
   bookingDetail: (bookingId) => api.get(`/bookings/${bookingId}`),
-
-  create: (bookingData) => api.post('/api/bookings', bookingData),
-
-  cancel: (bookingId, reason) =>
-    api.post(`/api/bookings/${bookingId}/cancel?reason=${reason}`),
-
+  create: (bookingData) => api.post('/bookings', bookingData),
+  cancel: (bookingId, reason = 'Cancelled by customer') =>
+    api.put(`/bookings/${bookingId}/cancel?reason=${encodeURIComponent(reason)}`),
   payCreate: (bookingId, method) =>
-    api.post(`/api/bookings/${bookingId}/payments`, { method }),
-
+    api.post(`/bookings/${bookingId}/payments`, { method }),
   payProcess: (bookingId, request) =>
-    api.post(`/api/bookings/${bookingId}/payments/process`, request),
-
-  getPayment: (bookingId) => api.get(`/api/bookings/${bookingId}/payments`),
+    api.post(`/bookings/${bookingId}/payments/process`, request),
+  getPayment: (bookingId) => api.get(`/bookings/${bookingId}/payments`),
+  checkAvailability: (hotelId, roomId, checkIn, checkOut) =>
+    api.get(`/hotels/${hotelId}/rooms/${roomId}/availability?checkIn=${checkIn}&checkOut=${checkOut}`),
 };
 
 export const reviewApi = {
-  hotelReviews: (hotelId, page = 1, size = 10) =>
-    api.get(`/api/hotels/${hotelId}/reviews?page=${page}&size=${size}`),
-
-  myReviews: (page = 1, size = 10) => api.get(`/api/reviews/my?page=${page}&size=${size}`),
-
+  hotelReviews: (hotelId, page = 0, size = 10) =>
+    api.get(`/hotels/${hotelId}/reviews?page=${page}&size=${size}`),
+  myReviews: (hotelId, page = 0, size = 10) =>
+    api.get(`/hotels/${hotelId}/reviews/my?page=${page}&size=${size}`),
   submit: (hotelId, reviewData) =>
-    api.post(`/api/hotels/${hotelId}/reviews`, reviewData),
-
-  update: (reviewId, request, userId) =>
-    api.put(`/api/reviews/${reviewId}`, request),
-
-  delete: (reviewId, userId) => api.delete(`/api/reviews/${reviewId}`),
-
-  averageRating: (hotelId) => api.get(`/api/hotels/${hotelId}/rating`),
+    api.post(`/hotels/${hotelId}/reviews`, reviewData),
+  update: (hotelId, reviewId, request) =>
+    api.put(`/hotels/${hotelId}/reviews/${reviewId}`, request),
+  delete: (hotelId, reviewId) =>
+    api.delete(`/hotels/${hotelId}/reviews/${reviewId}`),
 };
+
+export const useApi = () => ({
+  availability: {
+    check: bookingApi.checkAvailability,
+  },
+  booking: bookingApi,
+  payment: {
+    create: bookingApi.payCreate,
+    process: bookingApi.payProcess,
+    get: bookingApi.getPayment,
+  },
+  review: reviewApi,
+});
+
+api.dashboard = {
+  getStats: () => api.get('/admin/dashboard'),
+};
+
+api.hotels = {
+  list: (page = 0, size = 20, search) =>
+    api.get(`/admin/hotels?page=${page}&size=${size}${search ? `&search=${encodeURIComponent(search)}` : ''}`),
+  create: (data) => api.post('/admin/hotels', data),
+  update: (id, data) => api.put(`/admin/hotels/${id}`, data),
+  delete: (id) => api.delete(`/admin/hotels/${id}`),
+};
+
+api.rooms = {
+  list: (hotelId, page = 0, size = 20) =>
+    api.get(`/admin/rooms/${hotelId}?page=${page}&size=${size}`),
+  create: (hotelId, data) => api.post(`/admin/rooms/${hotelId}`, data),
+  update: (roomId, data) => api.put(`/admin/rooms/${roomId}`, data),
+  delete: (roomId) => api.delete(`/admin/rooms/${roomId}`),
+};
+
+api.bookings = {
+  list: (page = 0, size = 20, status) =>
+    api.get(`/admin/bookings?page=${page}&size=${size}${status ? `&status=${status}` : ''}`),
+  updateStatus: (bookingId, status) =>
+    api.put(`/admin/bookings/${bookingId}/status`, { status }),
+};
+
+api.reviews = {
+  list: (page = 0, size = 20, isModerated) =>
+    api.get(`/admin/reviews?page=${page}&size=${size}${isModerated != null ? `&isModerated=${isModerated}` : ''}`),
+  approve: (reviewId) => api.put(`/admin/reviews/${reviewId}/approve`),
+  reject: (reviewId) => api.put(`/admin/reviews/${reviewId}/reject`),
+};
+
+api.users = {
+  list: (page, size, search) => api.get('/admin/customers', { params: { page, size, search } }),
+  bookings: (id) => api.get('/admin/customers/' + id + '/bookings'),
+  setActive: (id, active) => api.patch('/admin/customers/' + id, { active }),
+};
+
+export default api;

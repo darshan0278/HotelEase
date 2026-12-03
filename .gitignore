@@ -8,10 +8,11 @@ target/
 .env
 .env.local
 .env.*.local
-*.env.example
+.env.*
+!.env.example
 
 # Build outputs
-/dist
+dist/
 /.vite
 /build
 
@@ -22,6 +23,7 @@ target/
 
 # Database
 *.sql
+!/backend/src/main/resources/db/migration/*.sql
 
 # PDFs and docs generated during development
 
@@ -36,3 +38,5 @@ openapi.json
 .DS_Store
 Linux
 macOS/*
+frontend/test-results/
+frontend/playwright-report/

@@ -119,11 +119,11 @@ class ReviewServiceTest {
         assertEquals(5, response.getRating());
         assertEquals("Excellent stay", response.getTitle());
         assertEquals("The hotel was fantastic, will come again!", response.getComment());
-        assertEquals(testCustomer.getId(), response.getUserId());
-        assertEquals(testHotel.getId(), response.getHotelId());
+        assertEquals(testCustomer.getEmail(), response.getUserEmail());
+        assertEquals(testHotel.getName(), response.getHotelName());
         assertEquals(true, response.getIsVerified());
-        assertEquals(true, response.getIsModerated());
-        assertEquals(true, response.getIsPublished());
+        assertEquals(false, response.getIsModerated());
+        assertEquals(false, response.getIsPublished());
     }
 
     @Test
@@ -186,12 +186,9 @@ class ReviewServiceTest {
                 .comment("Test")
                 .build();
 
-        try {
-            reviewService.submitReview(testCustomer.getId(), testHotel.getId(), request);
-            fail("Expected IllegalStateException - invalid rating");
-        } catch (IllegalStateException e) {
-            assertEquals("Rating must be between 1 and 5", e.getMessage());
-        }
+        var error = assertThrows(IllegalArgumentException.class,
+                () -> reviewService.submitReview(testCustomer.getId(), testHotel.getId(), request));
+        assertEquals("Rating must be between 1 and 5", error.getMessage());
     }
 
     @Test
@@ -203,10 +200,11 @@ class ReviewServiceTest {
                 .comment("Good experience")
                 .build();
 
-        reviewService.submitReview(testCustomer.getId(), testHotel.getId(), request);
+        var submitted = reviewService.submitReview(testCustomer.getId(), testHotel.getId(), request);
+        reviewService.approveReview(submitted.getId());
 
         // Fetch reviews
-        var reviews = reviewService.getHotelReviews(testHotel.getId(), null);
+        var reviews = reviewService.getHotelReviews(testHotel.getId(), org.springframework.data.domain.Pageable.unpaged());
         assertNotNull(reviews);
         assertTrue(reviews.getTotalElements() >= 1);
     }
@@ -223,7 +221,7 @@ class ReviewServiceTest {
         reviewService.submitReview(testCustomer.getId(), testHotel.getId(), request);
 
         // Fetch customer reviews
-        var reviews = reviewService.getCustomerReviews(testCustomer.getId(), null);
+        var reviews = reviewService.getCustomerReviews(testCustomer.getId(), org.springframework.data.domain.Pageable.unpaged());
         assertNotNull(reviews);
         assertTrue(reviews.getTotalElements() >= 1);
     }
@@ -293,7 +291,7 @@ class ReviewServiceTest {
                 .comment("Good experience")
                 .build();
 
-        reviewService.submitReview(testCustomer.getId(), testHotel.getId(), request);
+        ReviewResponse submitted = reviewService.submitReview(testCustomer.getId(), testHotel.getId(), request);
 
         // Delete the review
         reviewService.deleteReview(submitted.getId(), testCustomer.getId());
@@ -383,11 +381,12 @@ class ReviewServiceTest {
                 .comment("Excellent")
                 .build();
 
-        reviewService.submitReview(testCustomer.getId(), testHotel.getId(), request1);
+        var submitted = reviewService.submitReview(testCustomer.getId(), testHotel.getId(), request1);
+        reviewService.approveReview(submitted.getId());
 
         // Simulate a deleted/rejected review by another user would be excluded
         // Test that only published/moderated reviews count in average
-        Double avg = reviewService.getAverageRatingForHotel(testHotel.getId());
+        Double avg = reviewRepository.getAverageRatingForHotel(testHotel.getId());
         assertNotNull(avg);
         assertEquals(5.0, avg.doubleValue(), 0.001);
     }
@@ -401,10 +400,11 @@ class ReviewServiceTest {
                 .comment("Good")
                 .build();
 
-        reviewService.submitReview(testCustomer.getId(), testHotel.getId(), request1);
+        var submitted = reviewService.submitReview(testCustomer.getId(), testHotel.getId(), request1);
+        reviewService.approveReview(submitted.getId());
 
         // Check distribution counts
-        long count4 = reviewRepository.countByHotelIdAndRating(testHotel.getId(), 4);
+        long count4 = reviewRepository.countByHotelAndRating(testHotel.getId(), 4);
         assertEquals(1, count4);
     }
 }

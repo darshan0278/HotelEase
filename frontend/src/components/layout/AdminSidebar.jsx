@@ -1,13 +1,14 @@
 import React from 'react';
-import { NavLink } from 'react-router-dom';
-import { useAuth } from '../context/AuthContext';
+import { NavLink, useNavigate } from 'react-router-dom';
+import { useAuth } from '../../context/AuthContext';
 import {
   FaHome, FaHotel, FaBed, FaCalendarAlt,
   FaUsers, FaStar, FaChartBar, FaSignOutAlt
 } from 'react-icons/fa';
 
 const AdminSidebar = () => {
-  const { user } = useAuth();
+  const { user, logout } = useAuth();
+  const navigate = useNavigate();
 
   const navItems = [
     { path: '/admin', label: 'Dashboard', icon: <FaHome /> },
@@ -52,14 +53,17 @@ const AdminSidebar = () => {
           </li>
 
           <li>
-            <NavLink
-              to="/logout"
-              className="flex items-center px-3 py-2.5 rounded-lg text-sm font-medium text-gray-300 hover:bg-gray-700 hover:text-white transition-colors"
-              onClick={() => window.location.href = '/logout'}
+            <button
+              type="button"
+              className="w-full flex items-center px-3 py-2.5 rounded-lg text-sm font-medium text-gray-300 hover:bg-gray-700 hover:text-white transition-colors"
+              onClick={async () => {
+                await logout();
+                navigate('/login');
+              }}
             >
               <FaSignOutAlt className="mr-3 text-lg" />
               Logout
-            </NavLink>
+            </button>
           </li>
         </ul>
       </nav>

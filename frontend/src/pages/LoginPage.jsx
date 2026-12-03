@@ -1,77 +1,73 @@
 import React, { useState } from 'react';
 import { useAuth } from '../context/AuthContext';
-import { Link } from 'react-router-dom';
-import { Input, Button, Card, CardBody, FormGroup, FormLabel, Row, Col, Alert } from 'react-bootstrap';
+import { Link, Navigate, useNavigate } from 'react-router-dom';
+import { Button, Card, Form, Row, Col, Alert } from 'react-bootstrap';
 import { FaLock, FaUser } from 'react-icons/fa';
 
-const LoginPage = () => {
-  const { user, isAuthenticated, login, loading } = useAuth();
-
-  // If already logged in, redirect to home
-  if (isAuthenticated) {
-    return null;
-  }
+const LoginPage = ({ admin = false }) => {
+  const { isAuthenticated, user, login } = useAuth();
+  const navigate = useNavigate();
 
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [showPassword, setShowPassword] = useState(false);
   const [error, setError] = useState('');
-  const [loading, setLoading] = useState(false);
+  const [submitting, setSubmitting] = useState(false);
+
+  if (isAuthenticated) {
+    return <Navigate to={user?.role === 'ADMIN' && admin ? '/admin' : '/'} replace />;
+  }
 
   const handleLogin = async (e) => {
     e.preventDefault();
     setError('');
-    setLoading(true);
+    setSubmitting(true);
 
-    // Client-side validation
     if (!email.trim()) {
       setError('Email is required');
-      setLoading(false);
+      setSubmitting(false);
       return;
     }
 
     if (!email.includes('@')) {
       setError('Please enter a valid email address');
-      setLoading(false);
+      setSubmitting(false);
       return;
     }
 
     if (!password.trim()) {
       setError('Password is required');
-      setLoading(false);
+      setSubmitting(false);
       return;
     }
 
     try {
       await login(email, password);
-      // Authentication successful - context will re-render
-      setError('');
-      setLoading(false);
-    } catch (err) {
+      navigate('/');
+    } catch {
       setError('Invalid email or password. Please try again.');
-      setLoading(false);
+    } finally {
+      setSubmitting(false);
     }
   };
 
   return (
-    <div className="min-vh-100 d-flex align-items-center justify-center bg-primary">
-      <Card width="100%" maxWidth="400px">
-        <CardBody>
+    <div className="min-vh-100 d-flex align-items-center justify-content-center bg-light py-5">
+      <Card style={{ width: '100%', maxWidth: '420px' }} className="shadow-sm">
+        <Card.Body className="p-4">
           <h3 className="text-center mb-4">
-            <FaLock className="me-2" style={{ color: '--primary' }} />Login
+            <FaLock className="me-2" style={{ color: 'var(--primary)' }} />{admin ? 'Admin login' : 'Login'}
           </h3>
 
-          {error && (
-            <Alert variant="danger" dismissal>Error: {error}</Alert>
-          )}
+          {error && <Alert variant="danger">{error}</Alert>}
 
-          <form onSubmit={handleLogin}>
-            <FormGroup row>
-              <FormLabel sm={2} style={{ textAlign: 'right' }}>
-                <FaUser className="mr-2" style={{ color: '--muted' }} />Email
-              </FormLabel>
-              <Col sm={10}>
-                <Input
+          <Form onSubmit={handleLogin}>
+            <Form.Group as={Row} className="mb-3">
+              <Form.Label column sm={3}>
+                <FaUser className="me-1" style={{ color: 'var(--muted)' }} />Email
+              </Form.Label>
+              <Col sm={9}>
+                <Form.Control
                   type="email"
                   placeholder="Enter your email"
                   value={email}
@@ -79,14 +75,14 @@ const LoginPage = () => {
                   required
                 />
               </Col>
-            </FormGroup>
+            </Form.Group>
 
-            <FormGroup row>
-              <FormLabel sm={2} style={{ textAlign: 'right' }}>
-                <FaLock className="mr-2" style={{ color: '--muted' }} />Password
-              </FormLabel>
-              <Col sm={10}>
-                <Input
+            <Form.Group as={Row} className="mb-3">
+              <Form.Label column sm={3}>
+                <FaLock className="me-1" style={{ color: 'var(--muted)' }} />Password
+              </Form.Label>
+              <Col sm={9} className="d-flex gap-2">
+                <Form.Control
                   type={showPassword ? 'text' : 'password'}
                   placeholder="Enter your password"
                   value={password}
@@ -95,25 +91,25 @@ const LoginPage = () => {
                 />
                 <Button
                   type="button"
-                  className="ms-2"
+                  variant="outline-secondary"
                   onClick={() => setShowPassword(!showPassword)}
                 >
                   {showPassword ? 'Hide' : 'Show'}
                 </Button>
               </Col>
-            </FormGroup>
+            </Form.Group>
 
-            <Button type="submit" width="100%" className="mt-3" disabled={loading}>
-              {loading ? 'Logging in...' : 'Login'}
+            <Button type="submit" className="w-100 mt-2" disabled={submitting}>
+              {submitting ? 'Logging in...' : 'Login'}
             </Button>
 
             <div className="mt-3 text-center">
-              <Link to="/register" style={{ color: '--secondary' }}>
-                Don't have an account? Register
+              <Link to="/register" style={{ color: 'var(--secondary)' }}>
+                Don&apos;t have an account? Register
               </Link>
             </div>
-          </form>
-        </CardBody>
+          </Form>
+        </Card.Body>
       </Card>
     </div>
   );

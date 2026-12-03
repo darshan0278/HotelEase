@@ -1,11 +1,7 @@
 import React, { useState, useEffect } from 'react';
 import { useAuth } from '../../context/AuthContext';
 import { api } from '../../services/api';
-import { User } from '../../entity/User';
-import { Role } from '../../entity/Role';
-import { Button } from 'react-bootstrap';
-import { FormGroup, FormLabel, Row, Col, Alert } from 'react-bootstrap';
-import { FaSearch, FaEye, FaCalendar } from 'react-icons/fa';
+import { FaTimes } from 'react-icons/fa';
 
 const CustomersPage = () => {
   const { isAuthenticated } = useAuth();
@@ -13,7 +9,8 @@ const CustomersPage = () => {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
   const [search, setSearch] = useState('');
-  const [page, setPage] = useState(1);
+  const [page, setPage] = useState(0);
+  const [last, setLast] = useState(true);
   const [selectedCustomer, setSelectedCustomer] = useState(null);
 
   useEffect(() => {
@@ -21,8 +18,10 @@ const CustomersPage = () => {
 
     const fetchCustomers = async () => {
       try {
-        const response = await api.users.list(page, 20);
+        const response = await api.users.list(page, 20, search);
         setCustomers(response.data.content);
+        setLast(response.data.last);
+        setError('');
         setLoading(false);
       } catch (err) {
         setError('Failed to load customers');
@@ -31,13 +30,31 @@ const CustomersPage = () => {
     };
 
     fetchCustomers();
-  }, [page, isAuthenticated]);
+  }, [page, search, isAuthenticated]);
 
-  const filteredCustomers = customers.filter(c =>
-    !search ||
-    c.email?.toLowerCase().includes(search.toLowerCase()) ||
-    c.fullName?.toLowerCase().includes(search.toLowerCase())
-  );
+  const filteredCustomers = customers;
+
+  async function viewBookings(customer) {
+    setSelectedCustomer(customer);
+    try {
+      const { data } = await api.users.bookings(customer.id);
+      setSelectedCustomer((current) => current?.id === customer.id
+        ? { ...current, bookings: data.content }
+        : current);
+    } catch {
+      setError('Could not load customer bookings.');
+    }
+  }
+
+  async function toggleActive(customer) {
+    try {
+      const { data } = await api.users.setActive(customer.id, !customer.isActive);
+      setCustomers((previous) => previous.map((item) => item.id === data.id ? data : item));
+      setSelectedCustomer((current) => current?.id === data.id ? { ...current, ...data } : current);
+    } catch {
+      setError('Could not update customer status.');
+    }
+  }
 
   if (!isAuthenticated) {
     return <div className="text-center py-12 text-gray-500">Please login as admin</div>;
@@ -58,9 +75,8 @@ const CustomersPage = () => {
             type="text"
             placeholder="Search by name or email..."
             value={search}
-            onChange={(e) => setSearch(e.target.value)}
+            onChange={(e) => { setPage(0); setSearch(e.target.value); }}
             className="w-full md:w-1/3 px-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-primary focus:border-primary"
-            placeholder="Search customers..."
           />
         </div>
 
@@ -102,7 +118,7 @@ const CustomersPage = () => {
                   </td>
                   <td className="px-6 py-4">
                     <button
-                      onClick={() => setSelectedCustomer(customer)}
+                      onClick={() => viewBookings(customer)}
                       className="text-primary hover:text-primary/80 text-sm font-medium"
                     >
                       View Bookings
@@ -127,13 +143,13 @@ const CustomersPage = () => {
           <div className="flex space-x-2">
             <button
               onClick={() => setPage(page - 1)}
-              disabled={page === 1}
+              disabled={page === 0}
               className="px-3 py-1 text-sm border border-gray-300 rounded hover:bg-gray-100 disabled:opacity-50"
             >
               Previous
             </button>
             <button
-              onClick={() => setPage(page + 1)}
+              onClick={() => setPage(page + 1)} disabled={last}
               className="px-3 py-1 text-sm border border-gray-300 rounded hover:bg-gray-100"
             >
               Next
@@ -181,6 +197,9 @@ const CustomersPage = () => {
                 </div>
               </div>
 
+              <button className="btn btn-outline-primary" onClick={() => toggleActive(selectedCustomer)}>
+                {selectedCustomer.isActive ? 'Deactivate customer' : 'Activate customer'}
+              </button>
               <h4 className="font-semibold text-gray-900">Booking History</h4>
               <div className="text-sm text-gray-500">
                 {selectedCustomer.bookings && selectedCustomer.bookings.length > 0 ? (
@@ -213,8 +232,8 @@ const CustomersPage = () => {
             </div>
           </div>
         </div>
-      </div>
-    )}
+      )}
+    </div>
   );
 };
 

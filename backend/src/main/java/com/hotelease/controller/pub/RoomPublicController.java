@@ -27,6 +27,7 @@ public class RoomPublicController {
             @RequestParam(required = false) String type,
             @RequestParam(required = false) BigDecimal minPrice,
             @RequestParam(required = false) BigDecimal maxPrice,
+            @RequestParam(required = false) @jakarta.validation.constraints.Min(1) Integer guests,
             @PageableDefault(size = 20, sort = "type") Pageable pageable) {
         log.debug("Fetching rooms for hotel ID: {} with filters: type={}, minPrice={}, maxPrice={}",
                 hotelId, type, minPrice, maxPrice);
@@ -40,7 +41,7 @@ public class RoomPublicController {
             }
         }
 
-        Page<RoomResponse> rooms = roomService.filterRoomsByHotel(hotelId, roomType, minPrice, maxPrice, pageable);
+        Page<RoomResponse> rooms = roomService.filterRoomsByHotel(hotelId, roomType, minPrice, maxPrice, guests, pageable);
         return ResponseEntity.ok(rooms);
     }
 

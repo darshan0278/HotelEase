@@ -1,5 +1,7 @@
 # HotelEase Booking & Payment API Documentation
 
+> These design notes describe the original implementation. See the [current API guide](api-documentation.md) and [roadmap](project-plan.md) for current contracts and verification.
+
 ## Overview
 
 This document describes the booking and payment system for HotelEase. The system handles room availability checking, booking creation with double-booking prevention, booking status management, test-mode payments, and cancellation policies.

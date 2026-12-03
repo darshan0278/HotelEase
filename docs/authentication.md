@@ -1,5 +1,7 @@
 # HotelEase Authentication & Authorization Documentation
 
+> These design notes describe the original implementation. See the [current API guide](api-documentation.md) and [roadmap](project-plan.md) for current contracts and verification.
+
 ## Overview
 
 This document explains the authentication and authorization system for the HotelEase backend API. The implementation uses **Spring Security 6**, **JWT (JSON Web Tokens)**, **BCrypt password hashing**, and **HttpOnly cookies** for secure token storage.

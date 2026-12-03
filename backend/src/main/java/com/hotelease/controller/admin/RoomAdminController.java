@@ -54,6 +54,7 @@ public class RoomAdminController {
             @RequestParam(required = false) String type,
             @RequestParam(required = false) BigDecimal minPrice,
             @RequestParam(required = false) BigDecimal maxPrice,
+            @RequestParam(required = false) @jakarta.validation.constraints.Min(1) Integer guests,
             @PageableDefault(size = 20) Pageable pageable) {
         Room.RoomType roomType = null;
         if (type != null && !type.isBlank()) {
@@ -62,6 +63,6 @@ public class RoomAdminController {
             } catch (IllegalArgumentException ignored) {
             }
         }
-        return ResponseEntity.ok(roomService.filterRoomsByHotel(hotelId, roomType, minPrice, maxPrice, pageable));
+        return ResponseEntity.ok(roomService.filterRoomsByHotel(hotelId, roomType, minPrice, maxPrice, guests, pageable));
     }
 }

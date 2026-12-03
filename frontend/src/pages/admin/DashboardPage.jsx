@@ -1,7 +1,6 @@
 import React, { useState, useEffect } from 'react';
 import { useAuth } from '../../context/AuthContext';
 import { api } from '../../services/api';
-import { DashboardStats } from '../../dto/response/DashboardStats';
 
 const DashboardPage = () => {
   const { user, isAuthenticated } = useAuth();

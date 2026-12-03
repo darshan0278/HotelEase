@@ -14,6 +14,7 @@ import java.util.Optional;
 public interface ReviewRepository extends JpaRepository<Review, Long> {
     List<Review> findByHotelIdAndIsPublishedTrueAndIsModeratedTrue(Long hotelId);
     Page<Review> findByHotelIdAndIsPublishedTrueAndIsModeratedTrue(Long hotelId, Pageable pageable);
+    Page<Review> findByUserId(Long userId, Pageable pageable);
     List<Review> findByUserIdAndIsPublishedTrueAndIsModeratedTrue(Long userId);
     Page<Review> findByUserIdAndIsPublishedTrueAndIsModeratedTrue(Long userId, Pageable pageable);
     Optional<Review> findByBookingId(Long bookingId);

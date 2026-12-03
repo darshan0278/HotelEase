@@ -1,121 +1,58 @@
-# HotelEase – Hotel Booking Management System
+# HotelEase
 
-A professional full-stack hotel booking application built with **Java 21 + Spring Boot 3 + React.js + MySQL 8**.
+HotelEase is a Java and React portfolio project for hotel reservations. Customers browse rooms, check dates, reserve, simulate payment, and manage bookings. Administrators manage inventory, bookings, customers, and reviews.
 
-## Project Structure
+## Run locally
 
-```
-HotelEase/
-├── backend/           ← Spring Boot Maven project
-├── frontend/        ← React + Vite + Tailwind CSS project
-├── .gitignore       ← Git exclusions
-├── .env.example     ← Environment variables template
-├── README.md        ← This file
-```
+Install JDK 21, Maven 3.9+, MySQL 8, and Node.js 22.12 or later. Create an empty MySQL schema named `hotelease` and give a dedicated application user permissions on that schema.
 
-## Prerequisites
+In PowerShell, from the project root, configure the backend for this terminal. Enter the database and optional admin passwords locally. The app creates the initial administrator only when both admin variables are supplied.
 
-Ensure you have the following installed:
-
-- **Java 21** (LTS) – https://adoptium.net/
-- **Maven 3.9+** – https://maven.apache.org/
-- **MySQL 8.0+** – https://dev.mysql.com/downloads/mysql/
-- **Node.js 20+ (LTS)** – https://nodejs.org/
-- **VS Code** or **IntelliJ IDEA** (recommended)
-
-## Running the Backend
-
-1. Navigate to the backend folder:
-   ```bash
-   cd backend
-   ```
-
-2. Build and run with Maven:
-   ```bash
-   mvn spring-boot:run
-   ```
-
-   Or using your IDE:
-   - IntelliJ: Open `HoteleaseApplication.java` → Run 'main' method
-   - VS Code: Use the "Spring Boot" extension and click the play button
-
-3. The backend will start at **http://localhost:8080/api**
-
-4. Verify it's running:
-   - Visit: **http://localhost:8080/api/actuator/health** → should return `{"status":"UP"}`
-   - MySQL database `hoteleas_db` will be created automatically on first run
-
-### Environment Variables (Optional)
-
-You can override the defaults by creating a `.env` file in the `backend` folder:
-
-```env
-DB_URL=jdbc:mysql://localhost:3306/hoteleas_db?createDatabaseIfNotExist=true&useSSL=false
-DB_USERNAME=root
-DB_PASSWORD=your_mysql_password
-JWT_SECRET=your-super-secret-key-min-32-chars-for-hs256-algorithm
+```powershell
+$env:DB_URL = 'jdbc:mysql://localhost:3306/hotelease?serverTimezone=UTC'
+$env:DB_USERNAME = 'hotelease'
+$env:DB_PASSWORD = Read-Host 'MySQL password' -MaskInput
+$env:JWT_SECRET = [Convert]::ToBase64String([Security.Cryptography.RandomNumberGenerator]::GetBytes(48))
+$env:ADMIN_EMAIL = 'admin@hotelease.example'
+$env:ADMIN_PASSWORD = Read-Host 'Initial admin password' -MaskInput
+$env:SPRING_PROFILES_ACTIVE = 'demo'
+Set-Location backend
+mvn spring-boot:run
 ```
 
-The `.env.example` file shows the available variables. **Never commit `.env` files to Git.**
+These commands use PowerShell 7. The `demo` profile inserts sample hotels and rooms into an empty catalog while using MySQL and Flyway. Omit the profile for an empty catalog. The development frontend proxies API requests to port 8080. Start it in another terminal.
 
-## Running the Frontend
-
-1. Navigate to the frontend folder:
-   ```bash
-   cd frontend
-   ```
-
-2. Install dependencies (if not already installed):
-   ```bash
-   npm install
-   ```
-
-3. Start the development server:
-   ```bash
-   npm run dev
-   ```
-
-   The frontend will start at **http://localhost:5173**
-
-### Environment Variables
-
-The frontend reads `VITE_API_BASE_URL` from the `.env` file. The default is `http://localhost:8080/api`.
-
-Create a `.env` file in the `frontend` folder:
-
-```env
-VITE_API_BASE_URL=http://localhost:8080/api
+```powershell
+Set-Location D:\HotelEase\frontend
+npm ci
+npm run dev
 ```
 
-## Running Both Together
+Open [HotelEase locally](http://localhost:5173/) and check the [backend health endpoint](http://localhost:8080/actuator/health). See [.env.example](.env.example) for variable names. Export the backend variables to your shell or set them in your IDE run configuration.
 
-**Option 1: Run separately**
-- Terminal 1: `cd backend && mvn spring-boot:run` (port 8080)
-- Terminal 2: `cd frontend && npm run dev` (port 5173)
+## Architecture
 
-**Option 2: Use a task runner** (future improvement)
+```mermaid
+flowchart LR
+    Browser[React application] -->|HTTP /api| API[Spring Boot controllers]
+    API --> Security[Spring Security]
+    API --> Service[Booking and catalog services]
+    Service --> JPA[Spring Data JPA and Hibernate]
+    JPA --> DB[(MySQL 8)]
+    Flyway --> DB
+```
 
-## Database Setup
+Spring Security checks a signed JWT and enforces customer and admin permissions. A CSRF token accompanies write requests because the browser authenticates with cookies. The booking transaction locks the room inventory row before checking overlaps and saving. Simulated payment changes the booking and payment together. Flyway tracks schema versions and Hibernate validates the Java mappings at startup.
 
-1. Install MySQL 8.0+
-2. The application will auto-create the database `hoteleas_db` on first run
-3. If you prefer to create it manually:
-   ```sql
-   CREATE DATABASE hoteleas_db CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci;
-   ```
+## Verification
 
-4. Run Flyway migrations automatically on startup (V1 through V7 from Stage 2)
+- Run `mvn test` in `backend` with Docker running for Testcontainers. Alternatively set the test datasource URL, username, password and driver with `SPRING_DATASOURCE_*` variables pointing at a disposable MySQL schema. The tests create and remove fixtures.
+- Run `npm run build` and `npm audit` in `frontend`.
+- For browser tests, start both servers with sample inventory, run `npx playwright install chromium`, then `npm test`. Set `HOTELEASE_TEST_BROWSER=msedge` to use a local Edge installation. Use a disposable application database for browser tests.
+- Import the [Postman collection](docs/hotelease.postman_collection.json) and keep its cookie jar enabled.
 
-## Technology Stack
+See the [phase roadmap](docs/project-plan.md), [database design](docs/database-design.md), [API documentation](docs/api-documentation.md), [free-tier deployment guide](docs/deployment-guide.md), and [interview guide](docs/interview-guide.md).
 
-| Layer | Technology |
-|-------|-----------|
-| **Frontend** | React 18, Vite, Axios, Tailwind CSS |
-| **Backend** | Java 21, Spring Boot 3, Spring Data JPA, Spring Security, JWT |
-| **Database** | MySQL 8 |
-| **Build Tools** | Maven (backend), npm/vite (frontend) |
-| **Testing** | JUnit 5, Mockito, Postman |
+## Local screenshots
 
-## License
-
-This project is for educational and portfolio purposes.
+[Desktop catalog](docs/screenshots/catalog.png) · [Mobile room page](docs/screenshots/room-mobile.png)

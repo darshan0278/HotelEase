@@ -1,5 +1,7 @@
 # HotelEase Hotel & Room Management API Documentation
 
+> These design notes describe the original implementation. See the [current API guide](api-documentation.md) and [roadmap](project-plan.md) for current contracts and verification.
+
 ## Overview
 
 This document describes the REST API endpoints for managing hotels and rooms in the HotelEase system. The API follows REST conventions and enforces role-based access control.

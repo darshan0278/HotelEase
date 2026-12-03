@@ -3,6 +3,7 @@ package com.hotelease.controller.customer;
 import com.hotelease.dto.request.ReviewRequest;
 import com.hotelease.dto.response.ReviewResponse;
 import com.hotelease.service.ReviewService;
+import com.hotelease.repository.ReviewRepository;
 import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
@@ -21,6 +22,14 @@ import org.springframework.web.bind.annotation.*;
 public class ReviewController {
 
     private final ReviewService reviewService;
+    private final ReviewRepository reviewRepository;
+
+    @GetMapping("/rating")
+    public Rating rating(@PathVariable Long hotelId) {
+        return new Rating(reviewRepository.getAverageRatingForHotel(hotelId));
+    }
+
+    public record Rating(Double average) {}
 
     @PostMapping
     @PreAuthorize("hasRole('CUSTOMER')")

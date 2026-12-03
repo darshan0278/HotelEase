@@ -39,6 +39,7 @@ public class Review extends BaseEntity {
     @Min(1)
     @Max(5)
     @Column(name = "rating", nullable = false)
+    @org.hibernate.annotations.JdbcTypeCode(org.hibernate.type.SqlTypes.TINYINT)
     private Integer rating;
 
     @Size(max = 200)

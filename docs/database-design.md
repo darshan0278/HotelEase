@@ -1,5 +1,7 @@
 # HotelEase Database Design Document
 
+> These design notes describe the original implementation. See the [current API guide](api-documentation.md) and [roadmap](project-plan.md) for current contracts and verification.
+
 ## Entity Relationship Diagram
 
 ```mermaid

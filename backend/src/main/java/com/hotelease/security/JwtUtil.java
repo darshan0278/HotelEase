@@ -94,7 +94,7 @@ public class JwtUtil {
                 .getPayload();
     }
 
-    public Authentication getAuthentication(String token, UserDetails userDetails) {
+    public UsernamePasswordAuthenticationToken getAuthentication(String token, UserDetails userDetails) {
         return new UsernamePasswordAuthenticationToken(userDetails, null, userDetails.getAuthorities());
     }
 

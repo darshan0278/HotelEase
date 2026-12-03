@@ -1,13 +1,7 @@
 import React, { useState, useEffect } from 'react';
 import { useAuth } from '../../context/AuthContext';
 import { api } from '../../services/api';
-import { useNavigate } from 'react-router-dom';
-import { RoomResponse } from '../../dto/response/RoomResponse';
-import { RoomRequest } from '../../dto/request/RoomRequest';
-import { RoomCard } from '../../components/RoomCard';
-import { Button } from 'react-bootstrap';
-import { FormGroup, FormLabel, Row, Col, Input, Alert } from 'react-bootstrap';
-import { FaPlus, FaEdit, FaTrash } from 'react-icons/fa';
+import { FaPlus, FaEdit, FaTrash, FaTimes } from 'react-icons/fa';
 
 const RoomsPage = () => {
   const { isAuthenticated } = useAuth();
@@ -55,7 +49,7 @@ const RoomsPage = () => {
     e.preventDefault();
     try {
       if (editingRoom) {
-        await api.rooms.update(hotelId, editingRoom.id, formData);
+        await api.rooms.update(editingRoom.id, formData);
       } else {
         await api.rooms.create(hotelId, formData);
       }
@@ -101,7 +95,7 @@ const RoomsPage = () => {
     if (!window.confirm('Are you sure you want to deactivate this room?')) return;
 
     try {
-      await api.rooms.deactivate(hotelId, roomId);
+      await api.rooms.delete(roomId);
       setRooms(rooms.filter(r => r.id !== roomId));
     } catch (err) {
       alert('Failed to deactivate room');
@@ -375,8 +369,8 @@ const RoomsPage = () => {
             </form>
           </div>
         </div>
-      </div>
-    )}
+      )}
+    </div>
   );
 };
 

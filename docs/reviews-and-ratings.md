@@ -1,5 +1,7 @@
 # HotelEase Review & Rating System Documentation
 
+> These design notes describe the original implementation. See the [current API guide](api-documentation.md) and [roadmap](project-plan.md) for current contracts and verification.
+
 ## Overview
 
 This document describes the review and rating system for HotelEase. The system allows customers to submit reviews after completed stays, moderates reviews, and provides hotel ratings and analytics.

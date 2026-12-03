@@ -1,12 +1,7 @@
 import React, { useState, useEffect } from 'react';
 import { useAuth } from '../../context/AuthContext';
 import { api } from '../../services/api';
-import { BookingResponse } from '../../dto/response/BookingResponse';
-import { BookingStatus } from '../../entity/BookingStatus';
-import { BookingCard } from '../../components/BookingCard';
-import { Button } from 'react-bootstrap';
-import { FormGroup, FormLabel, Row, Col, Alert } from 'react-bootstrap';
-import { FaCheck, FaTimes, FaSearch, FaFilter } from 'react-icons/fa';
+import { FaCheck, FaTimes } from 'react-icons/fa';
 
 const BookingsPage = () => {
   const { isAuthenticated } = useAuth();
@@ -110,7 +105,6 @@ const BookingsPage = () => {
               value={search}
               onChange={(e) => setSearch(e.target.value)}
               className="w-full md:w-1/3 px-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-primary focus:border-primary"
-              placeholder="Search bookings..."
             />
             <select
               value={statusFilter}
@@ -174,6 +168,11 @@ const BookingsPage = () => {
                             <FaTimes className="mr-1" /> Reject
                           </button>
                         </>
+                      )}
+                      {booking.status === 'CONFIRMED' && (
+                        <button className="text-green-700 text-sm" onClick={() => handleStatusUpdate(booking.id, 'COMPLETED')}>
+                          Complete stay
+                        </button>
                       )}
                       {booking.status === 'CONFIRMED' && (
                         <button

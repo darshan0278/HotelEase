@@ -1,9 +1,6 @@
 import React, { useState, useEffect } from 'react';
 import { useAuth } from '../../context/AuthContext';
 import { api } from '../../services/api';
-import { ReviewResponse } from '../../dto/response/ReviewResponse';
-import { Button } from 'react-bootstrap';
-import { Alert } from 'react-bootstrap';
 import { FaCheck, FaTimes, FaStar } from 'react-icons/fa';
 
 const ReviewsPage = () => {
@@ -66,7 +63,7 @@ const ReviewsPage = () => {
     { value: 'moderated', label: 'Approved' },
     { value: 'pending', label: 'Pending' },
     { value: 'rejected', label: 'Rejected' },
-  };
+  ];
 
   const getStatusBadge = (review) => {
     if (!review.isModerated && !review.isPublished) {
@@ -165,6 +162,7 @@ const ReviewsPage = () => {
                         >
                           Reject
                         </button>
+                      </div>
                       )}
                       {review.isModerated && !review.isPublished && (
                         <button
@@ -185,7 +183,6 @@ const ReviewsPage = () => {
                 No reviews found.
               </div>
             )}
-          </table>
         </div>
 
         <div className="px-6 py-4 border-t border-gray-200 flex items-center justify-between">

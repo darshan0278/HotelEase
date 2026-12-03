@@ -18,5 +18,5 @@ public class DashboardStats {
     private long totalBookings;
     private long pendingBookings;
     private long confirmedBookings;
-    private double revenue;
+    private java.math.BigDecimal revenue;
 }

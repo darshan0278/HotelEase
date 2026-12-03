@@ -36,6 +36,9 @@ class BookingServiceTest {
     private BookingService bookingService;
 
     @Autowired
+    private jakarta.persistence.EntityManager entityManager;
+
+    @Autowired
     private PaymentService paymentService;
 
     @Autowired
@@ -89,7 +92,7 @@ class BookingServiceTest {
                 .name("Deluxe Suite")
                 .pricePerNight(new BigDecimal("15000"))
                 .capacity(2)
-                .quantity(5)
+                .quantity(1)
                 .isActive(true)
                 .build();
         testRoom = roomRepository.save(testRoom);
@@ -105,7 +108,7 @@ class BookingServiceTest {
         AvailabilityResponse response = bookingService.checkAvailability(
                 testHotel.getId(), testRoom.getId(), checkIn, checkOut);
 
-        assertTrue(response.isAvailable());
+        assertTrue(response.isAvailable(), response.getReason());
         assertEquals(testHotel.getId(), response.getHotelId());
         assertEquals(testRoom.getId(), response.getRoomId());
         assertNull(response.getReason());
@@ -148,7 +151,6 @@ class BookingServiceTest {
                 .guests(2)
                 .totalPrice(new BigDecimal("30000"))
                 .status(BookingStatus.PENDING)
-                .createdAt(LocalDateTime.now().minusHours(1)) // 1 hour ago
                 .build();
         bookingRepository.save(pending);
 
@@ -159,6 +161,26 @@ class BookingServiceTest {
                 testHotel.getId(), testRoom.getId(), checkIn, checkOut);
 
         assertFalse(response.isAvailable());
+    }
+
+    @Test
+    void checkAvailability_DisjointReservationsLeaveSecondUnitAvailable() {
+        testRoom.setQuantity(2);
+        roomRepository.saveAndFlush(testRoom);
+        LocalDate arrival = LocalDate.now().plusDays(10);
+        for (int offset : new int[]{0, 2}) {
+            bookingRepository.save(Booking.builder()
+                    .bookingReference("DISJOINT-" + offset)
+                    .user(testCustomer)
+                    .room(testRoom)
+                    .checkIn(arrival.plusDays(offset))
+                    .checkOut(arrival.plusDays(offset + 2))
+                    .totalPrice(new BigDecimal("30000"))
+                    .status(BookingStatus.CONFIRMED)
+                    .build());
+        }
+        assertTrue(bookingService.checkAvailability(
+                testHotel.getId(), testRoom.getId(), arrival, arrival.plusDays(4)).isAvailable());
     }
 
     @Test
@@ -173,9 +195,13 @@ class BookingServiceTest {
                 .guests(2)
                 .totalPrice(new BigDecimal("30000"))
                 .status(BookingStatus.PENDING)
-                .createdAt(LocalDateTime.now().minusHours(25)) // 25 hours ago - expired
                 .build();
-        bookingRepository.save(expired);
+        expired = bookingRepository.saveAndFlush(expired);
+        entityManager.createNativeQuery("UPDATE bookings SET created_at = CURRENT_TIMESTAMP - INTERVAL 2 DAY WHERE id = :id")
+                .setParameter("id", expired.getId())
+                .executeUpdate();
+        entityManager.clear();
+        assertTrue(bookingRepository.findById(expired.getId()).orElseThrow().getCreatedAt().isBefore(LocalDateTime.now().minusHours(24)));
 
         LocalDate checkIn = LocalDate.now().plusDays(5);
         LocalDate checkOut = LocalDate.now().plusDays(7);
@@ -183,7 +209,7 @@ class BookingServiceTest {
         AvailabilityResponse response = bookingService.checkAvailability(
                 testHotel.getId(), testRoom.getId(), checkIn, checkOut);
 
-        assertTrue(response.isAvailable());
+        assertTrue(response.isAvailable(), response.getReason());
     }
 
     @Test
@@ -233,7 +259,7 @@ class BookingServiceTest {
         AvailabilityResponse response = bookingService.checkAvailability(
                 testHotel.getId(), testRoom.getId(), checkIn, checkOut);
 
-        assertTrue(response.isAvailable());
+        assertTrue(response.isAvailable(), response.getReason());
     }
 
     @Test
@@ -335,7 +361,7 @@ class BookingServiceTest {
 
     @Test
     void cancelBooking_Owner_CancelsSuccessfully() {
-        Booking booking = Booking.builder()
+        Booking booking = bookingRepository.save(Booking.builder()
                 .bookingReference("HTL-20250101-CANCEL")
                 .user(testCustomer)
                 .room(testRoom)
@@ -344,8 +370,7 @@ class BookingServiceTest {
                 .guests(2)
                 .totalPrice(new BigDecimal("30000"))
                 .status(BookingStatus.PENDING)
-                .build();
-        booking = bookingRepository.save(booking);
+                .build());
 
         BookingResponse response = bookingService.cancelBooking(booking.getId(), testCustomer.getId(), "Changed plans");
 
@@ -355,17 +380,16 @@ class BookingServiceTest {
 
     @Test
     void cancelBooking_NotOwner_ThrowsSecurityException() {
-        User otherUser = User.builder()
+        User otherUser = userRepository.save(User.builder()
                 .email("other@test.com")
                 .password(passwordEncoder.encode("password123"))
                 .fullName("Other User")
                 .role(Role.CUSTOMER)
                 .isActive(true)
                 .emailVerified(true)
-                .build();
-        otherUser = userRepository.save(otherUser);
+                .build());
 
-        Booking booking = Booking.builder()
+        Booking booking = bookingRepository.save(Booking.builder()
                 .bookingReference("HTL-20250101-OWNER")
                 .user(testCustomer)
                 .room(testRoom)
@@ -374,8 +398,7 @@ class BookingServiceTest {
                 .guests(2)
                 .totalPrice(new BigDecimal("30000"))
                 .status(BookingStatus.PENDING)
-                .build();
-        booking = bookingRepository.save(booking);
+                .build());
 
         assertThrows(SecurityException.class, () ->
                 bookingService.cancelBooking(booking.getId(), otherUser.getId(), "Not owner"));
@@ -383,17 +406,16 @@ class BookingServiceTest {
 
     @Test
     void cancelBooking_Within24HoursOfCheckIn_ThrowsException() {
-        Booking booking = Booking.builder()
+        Booking booking = bookingRepository.save(Booking.builder()
                 .bookingReference("HTL-20250101-LASTMIN")
                 .user(testCustomer)
                 .room(testRoom)
-                .checkIn(LocalDate.now().plusDays(1)) // Tomorrow
+                .checkIn(LocalDate.now()) // Same day is within 24 hours
                 .checkOut(LocalDate.now().plusDays(3))
                 .guests(2)
                 .totalPrice(new BigDecimal("30000"))
                 .status(BookingStatus.PENDING)
-                .build();
-        booking = bookingRepository.save(booking);
+                .build());
 
         assertThrows(IllegalStateException.class, () ->
                 bookingService.cancelBooking(booking.getId(), testCustomer.getId(), "Too late"));
@@ -403,7 +425,7 @@ class BookingServiceTest {
 
     @Test
     void getBookingById_Owner_ReturnsBooking() {
-        Booking booking = Booking.builder()
+        Booking booking = bookingRepository.save(Booking.builder()
                 .bookingReference("HTL-20250101-GET")
                 .user(testCustomer)
                 .room(testRoom)
@@ -412,8 +434,7 @@ class BookingServiceTest {
                 .guests(2)
                 .totalPrice(new BigDecimal("30000"))
                 .status(BookingStatus.PENDING)
-                .build();
-        booking = bookingRepository.save(booking);
+                .build());
 
         BookingResponse response = bookingService.getBookingById(booking.getId(), testCustomer.getId(), false);
 
@@ -423,17 +444,16 @@ class BookingServiceTest {
 
     @Test
     void getBookingById_NotOwner_ThrowsSecurityException() {
-        User otherUser = User.builder()
+        User otherUser = userRepository.save(User.builder()
                 .email("other@test.com")
                 .password(passwordEncoder.encode("password123"))
                 .fullName("Other User")
                 .role(Role.CUSTOMER)
                 .isActive(true)
                 .emailVerified(true)
-                .build();
-        otherUser = userRepository.save(otherUser);
+                .build());
 
-        Booking booking = Booking.builder()
+        Booking booking = bookingRepository.save(Booking.builder()
                 .bookingReference("HTL-20250101-PRIVATE")
                 .user(testCustomer)
                 .room(testRoom)
@@ -442,8 +462,7 @@ class BookingServiceTest {
                 .guests(2)
                 .totalPrice(new BigDecimal("30000"))
                 .status(BookingStatus.PENDING)
-                .build();
-        booking = bookingRepository.save(booking);
+                .build());
 
         assertThrows(SecurityException.class, () ->
                 bookingService.getBookingById(booking.getId(), otherUser.getId(), false));
@@ -453,7 +472,7 @@ class BookingServiceTest {
 
     @Test
     void processPayment_TestCardSuccess() {
-        Booking booking = Booking.builder()
+        Booking booking = bookingRepository.save(Booking.builder()
                 .bookingReference("HTL-20250101-PAY")
                 .user(testCustomer)
                 .room(testRoom)
@@ -462,14 +481,14 @@ class BookingServiceTest {
                 .guests(2)
                 .totalPrice(new BigDecimal("30000"))
                 .status(BookingStatus.PENDING)
-                .build();
-        booking = bookingRepository.save(booking);
+                .build());
 
         PaymentRequest request = PaymentRequest.builder()
                 .method(PaymentRequest.PaymentMethod.TEST_CARD)
-                .testCardNumber("4111111111111111") // Test success card
+                .outcome(PaymentRequest.Outcome.APPROVED)
                 .build();
 
+        paymentService.createTestPayment(booking.getId(), com.hotelease.entity.Payment.PaymentMethod.TEST_CARD);
         var payment = paymentService.processTestPayment(booking.getId(), request);
 
         assertEquals(com.hotelease.entity.PaymentStatus.SUCCESS, payment.getStatus());
@@ -478,7 +497,7 @@ class BookingServiceTest {
 
     @Test
     void processPayment_TestCardFailure() {
-        Booking booking = Booking.builder()
+        Booking booking = bookingRepository.save(Booking.builder()
                 .bookingReference("HTL-20250101-PAYFAIL")
                 .user(testCustomer)
                 .room(testRoom)
@@ -487,14 +506,14 @@ class BookingServiceTest {
                 .guests(2)
                 .totalPrice(new BigDecimal("30000"))
                 .status(BookingStatus.PENDING)
-                .build();
-        booking = bookingRepository.save(booking);
+                .build());
 
         PaymentRequest request = PaymentRequest.builder()
                 .method(PaymentRequest.PaymentMethod.TEST_CARD)
-                .testCardNumber("4242424242424242") // Test failure card
+                .outcome(PaymentRequest.Outcome.DECLINED)
                 .build();
 
+        paymentService.createTestPayment(booking.getId(), com.hotelease.entity.Payment.PaymentMethod.TEST_CARD);
         var payment = paymentService.processTestPayment(booking.getId(), request);
 
         assertEquals(com.hotelease.entity.PaymentStatus.FAILED, payment.getStatus());
@@ -539,7 +558,7 @@ class BookingServiceTest {
                 .build());
 
         // Admin can see all
-        var bookings = bookingService.getAllBookingsForAdmin(null);
+        var bookings = bookingService.getAllBookingsForAdmin(org.springframework.data.domain.Pageable.unpaged());
         assertEquals(2, bookings.getTotalElements());
     }
 }

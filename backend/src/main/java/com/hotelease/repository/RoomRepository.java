@@ -34,12 +34,14 @@ public interface RoomRepository extends JpaRepository<Room, Long> {
     // Filter rooms by hotel, type, and price range with pagination
     @Query("SELECT r FROM Room r WHERE r.hotel.id = :hotelId AND r.isActive = true " +
            "AND (:type IS NULL OR r.type = :type) " +
+           "AND (:guests IS NULL OR r.capacity >= :guests) " +
            "AND (:minPrice IS NULL OR r.pricePerNight >= :minPrice) " +
            "AND (:maxPrice IS NULL OR r.pricePerNight <= :maxPrice)")
     Page<Room> filterRooms(@Param("hotelId") Long hotelId,
                            @Param("type") Room.RoomType type,
                            @Param("minPrice") BigDecimal minPrice,
                            @Param("maxPrice") BigDecimal maxPrice,
+                           @Param("guests") Integer guests,
                            Pageable pageable);
 
     // Pessimistic lock for concurrent booking prevention

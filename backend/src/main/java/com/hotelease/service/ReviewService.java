@@ -32,6 +32,9 @@ public class ReviewService {
 
     @Transactional
     public ReviewResponse submitReview(Long userId, Long hotelId, ReviewRequest request) {
+        if (request.getRating() == null || request.getRating() < 1 || request.getRating() > 5) {
+            throw new IllegalArgumentException("Rating must be between 1 and 5");
+        }
         Hotel hotel = hotelRepository.findById(hotelId)
                 .orElseThrow(() -> new ResourceNotFoundException("Hotel", "id", hotelId));
 
@@ -64,7 +67,8 @@ public class ReviewService {
                 .title(request.getTitle())
                 .comment(request.getComment())
                 .isVerified(true)
-                .isModerated(true)
+                .isModerated(false)
+                .isPublished(false)
                 .build();
 
         review = reviewRepository.save(review);
@@ -75,12 +79,16 @@ public class ReviewService {
     @Transactional(readOnly = true)
     public Page<ReviewResponse> getHotelReviews(Long hotelId, Pageable pageable) {
         return reviewRepository.findByHotelIdAndIsPublishedTrueAndIsModeratedTrue(hotelId, pageable)
-                .map(ReviewResponse::fromEntity);
+                .map(review -> {
+                    ReviewResponse response = ReviewResponse.fromEntity(review);
+                    response.setUserEmail(null);
+                    return response;
+                });
     }
 
     @Transactional(readOnly = true)
     public Page<ReviewResponse> getCustomerReviews(Long userId, Pageable pageable) {
-        return reviewRepository.findByUserIdAndIsPublishedTrueAndIsModeratedTrue(userId, pageable)
+        return reviewRepository.findByUserId(userId, pageable)
                 .map(ReviewResponse::fromEntity);
     }
 
@@ -148,7 +156,7 @@ public class ReviewService {
         Review review = reviewRepository.findById(reviewId)
                 .orElseThrow(() -> new ResourceNotFoundException("Review", "id", reviewId));
 
-        if (review.getIsModerated()) {
+        if (review.getIsModerated() || review.getAdminResponse() == null) {
             review.setIsModerated(false);
             review.setIsPublished(false);
             review.setAdminResponse("Review rejected by admin");

@@ -9,12 +9,12 @@ import com.hotelease.repository.RoomRepository;
 import com.hotelease.repository.UserRepository;
 import com.hotelease.service.BookingService;
 import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.test.context.ActiveProfiles;
-import org.springframework.transaction.annotation.Transactional;
 
 import java.math.BigDecimal;
 import java.time.LocalDate;
@@ -24,7 +24,6 @@ import static org.junit.jupiter.api.Assertions.*;
 
 @SpringBootTest
 @ActiveProfiles("test")
-@Transactional
 class BookingServiceConcurrentTest {
 
     @Autowired
@@ -81,14 +80,22 @@ class BookingServiceConcurrentTest {
                 .name("Deluxe Suite")
                 .pricePerNight(new BigDecimal("15000"))
                 .capacity(2)
-                .quantity(5)
+                .quantity(1)
                 .isActive(true)
                 .build();
         testRoom = roomRepository.save(testRoom);
     }
 
+    @AfterEach
+    void removeCommittedFixtures() {
+        bookingRepository.deleteAll(bookingRepository.findByUserId(testCustomer.getId()));
+        roomRepository.deleteById(testRoom.getId());
+        hotelRepository.deleteById(testHotel.getId());
+        userRepository.deleteById(testCustomer.getId());
+    }
+
     @Test
-    void concurrentBookingAttempts_OnlyOneSucceeds() throws InterruptedException, ExecutionException {
+    void concurrentBookingAttempts_OnlyOneSucceeds() throws InterruptedException, ExecutionException, TimeoutException {
         // Setup: room available for Jan 15-17
         BookingRequest request = BookingRequest.builder()
                 .roomId(testRoom.getId())
@@ -114,8 +121,8 @@ class BookingServiceConcurrentTest {
         Future<Boolean> f1 = executor.submit(task);
         Future<Boolean> f2 = executor.submit(task);
 
-        boolean r1 = f1.get();
-        boolean r2 = f2.get();
+        boolean r1 = f1.get(15, TimeUnit.SECONDS);
+        boolean r2 = f2.get(15, TimeUnit.SECONDS);
 
         // Exactly one should succeed
         assertTrue(r1 ^ r2, "Exactly one booking should have succeeded");

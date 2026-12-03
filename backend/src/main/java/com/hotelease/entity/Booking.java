@@ -48,6 +48,7 @@ public class Booking extends BaseEntity {
     @Max(10)
     @Column(name = "guests", nullable = false)
     @Builder.Default
+    @org.hibernate.annotations.JdbcTypeCode(org.hibernate.type.SqlTypes.TINYINT)
     private Integer guests = 1;
 
     @NotNull

@@ -1,136 +1,38 @@
 import React, { useState } from 'react';
-import { useAuth } from '../context/AuthContext';
-import { useNavigate } from 'react-router-dom';
-import { useApi } from '../services/api';
-import { ReviewRequest } from '../dto/request/ReviewRequest';
-import { ReviewResponse } from '../dto/response/ReviewResponse';
-import { FaStar, FaReply, FaTimes } from 'react-icons/fa';
-import { Button } from 'react-bootstrap';
-import { FormGroup, FormLabel, Row, Col, Alert } from 'react-bootstrap';
+import { reviewApi } from '../services/api';
 
-const ReviewForm = ({ hotelId }) => {
-  const { user, isAuthenticated } = useAuth();
-  const navigate = useNavigate();
-  const api = useApi();
+export default function ReviewForm({ hotelId }) {
+  const [message, setMessage] = useState('');
+  const [busy, setBusy] = useState(false);
 
-  const [rating, setRating] = useState(3);
-  const [title, setTitle] = useState('');
-  const [comment, setComment] = useState('');
-  const [error, setError] = useState('');
-  const [success, setSuccess] = useState('');
-  const [isSubmitting, setIsSubmitting] = useState(false);
-
-  const handleSubmit = async (e) => {
-    e.preventDefault();
-    setError('');
-    setIsSubmitting(true);
-
-    if (!title.trim()) {
-      setError('Title is required');
-      setIsSubmitting(false);
-      return;
-    }
-
-    if (!comment.trim()) {
-      setError('Comment is required');
-      setIsSubmitting(false);
-      return;
-    }
-
-    if (rating < 1 || rating > 5) {
-      setError('Rating must be between 1 and 5');
-      setIsSubmitting(false);
-      return;
-    }
-
+  async function submit(event) {
+    event.preventDefault();
+    const form = event.currentTarget;
+    const values = new FormData(form);
+    setBusy(true);
     try {
-      const response = await api.review.submit(hotelId, {
-        rating,
-        title,
-        comment,
+      await reviewApi.submit(hotelId, {
+        rating: Number(values.get('rating')),
+        title: values.get('title'),
+        comment: values.get('comment'),
       });
-      setSuccess('Review submitted successfully!');
-      setIsSubmitting(false);
-
-      // Navigate away after delay
-      setTimeout(() => {
-        navigate(`/hotels/${hotelId}/reviews`);
-      }, 2000);
-    } catch (err) {
-      setError('Failed to submit review. Please try again.');
-      setIsSubmitting(false);
+      form.reset();
+      setMessage('Review submitted for moderation.');
+    } catch (error) {
+      setMessage(error.response?.data?.message || 'Could not submit your review.');
+    } finally {
+      setBusy(false);
     }
-  };
+  }
 
   return (
-    <div className="max-w-md mx-auto py-8">
-      <Card>
-        <Card.Body>
-          <h4 className="mb-3">Write a Review</h4>
-
-          {error && (
-            <Alert variant="danger" dismissal>Error: {error}</Alert>
-          )}
-
-          {success && (
-            <Alert variant="success" dismissal>Success: {success}</Alert>
-          )}
-
-          <form onSubmit={handleSubmit}>
-            <FormGroup row>
-              <FormLabel sm={2}>Rating</FormLabel>
-              <Col sm={4}>
-                <div>
-                  {[1, 2, 3, 4, 4].map((r) => (
-                    <span
-                      key={r}
-                      onClick={() => setRating(r)}
-                      className={`text-xs ${
-                        r <= rating ? 'text-primary' : 'text-gray-300'
-                      }`}
-                      style={{ cursor: 'pointer' }}
-                    >
-                      FaStar
-                    </span>
-                  ))}
-                  <span className="mx-1">/ 5</span>
-                </div>
-              </FormGroup>
-
-              <FormGroup row>
-                <FormLabel sm={2}>Title</FormLabel>
-                <Col sm={10}>
-                  <Input
-                    placeholder="Brief title for your review"
-                    value={title}
-                    onChange={(e) => setTitle(e.target.value)}
-                    required
-                  />
-                </Col>
-              </FormGroup>
-
-              <FormGroup row>
-                <FormLabel sm={2}>Comment</FormLabel>
-                <Col sm={10}>
-                  <Input
-                    placeholder="Share your experience..."
-                    value={comment}
-                    onChange={(e) => setComment(e.target.value)}
-                    rows={3}
-                    required
-                  />
-                </Col>
-              </FormGroup>
-
-              <Button type="submit" width="100%" disabled={isSubmitting}>
-                {isSubmitting ? 'Submitting...' : 'Submit Review'}
-              </Button>
-            </FormGroup>
-          </form>
-        </Card.Body>
-      </Card>
-    </div>
+    <form className="card p-3 mt-3" onSubmit={submit}>
+      <h3 className="h5">Write a review</h3>
+      <label>Rating<input className="form-control" name="rating" type="number" min="1" max="5" required /></label>
+      <label>Title<input className="form-control" name="title" maxLength="200" /></label>
+      <label>Comment<textarea className="form-control" name="comment" maxLength="1000" required /></label>
+      <button className="btn btn-primary mt-3 align-self-start" disabled={busy}>Submit review</button>
+      {message && <p role="status">{message}</p>}
+    </form>
   );
-};
-
-export default ReviewForm;
+}

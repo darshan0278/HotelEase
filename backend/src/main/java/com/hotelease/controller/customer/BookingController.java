@@ -68,13 +68,13 @@ public class BookingController {
     @PostMapping("/{bookingId}/payments")
     public ResponseEntity<PaymentResponse> createPayment(
             @PathVariable Long bookingId,
-            @Valid @RequestBody PaymentRequest request) {
+            @Valid @RequestBody PaymentRequest.Initiation request) {
         Long userId = getCurrentUserId();
         // Verify booking ownership
         bookingService.getBookingById(bookingId, userId, false);
 
         PaymentResponse payment = paymentService.createTestPayment(
-                bookingId, Payment.PaymentMethod.valueOf(request.getMethod().name()));
+                bookingId, Payment.PaymentMethod.valueOf(request.method().name()));
         return ResponseEntity.status(201).body(payment);
     }
 

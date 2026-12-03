@@ -1,43 +1,37 @@
 import React, { createContext, useContext, useState, useEffect } from 'react';
-import axios from 'axios';
+import api from '../services/api';
 
-// Create context with default values for SSR/initial render
 const AuthContext = createContext({
   user: null,
   isAuthenticated: false,
-  login: () => {},
-  logout: () => {},
-  loading: true
+  login: async () => {},
+  register: async () => {},
+  logout: async () => {},
+  loading: true,
 });
 
-// Custom hook to use the context
 export const useAuth = () => useContext(AuthContext);
 
-// Context provider
 export const AuthProvider = ({ children }) => {
   const [user, setUser] = useState(null);
   const [isAuthenticated, setIsAuthenticated] = useState(false);
   const [loading, setLoading] = useState(true);
 
-  // Check authentication status on mount using the backend's auth endpoint
   useEffect(() => {
     const checkAuth = async () => {
       try {
-        // Use the existing backend authentication check
-        // The backend uses HttpOnly cookies, so we send credentials
-        const response = await axios.get('/api/auth/me', {
+        const response = await api.get('/auth/me', {
           withCredentials: true,
-          timeout: 5000
+          timeout: 5000,
         });
 
-        if (response.status === 200) {
-          setUser(response.data.user);
+        if (response.status === 200 && response.data) {
+          setUser(response.data);
           setIsAuthenticated(true);
         } else {
           setIsAuthenticated(false);
         }
-      } catch (error) {
-        // Token may have expired or user is not authenticated
+      } catch {
         setIsAuthenticated(false);
       } finally {
         setLoading(false);
@@ -47,42 +41,47 @@ export const AuthProvider = ({ children }) => {
     checkAuth();
   }, []);
 
-  // Login function - sets HttpOnly cookie via the backend
   const login = async (email, password) => {
-    try {
-      const response = await axios.post('/api/auth/login', { email, password }, {
-        withCredentials: true
-      });
-
-      // After login, re-check auth status
-      const meResponse = await axios.get('/api/auth/me', {
-        withCredentials: true
-      });
-
-      setUser(meResponse.data.user);
+    const response = await api.post(
+      '/auth/login',
+      { email, password },
+      { withCredentials: true }
+    );
+    if (response.data?.user) {
+      setUser(response.data.user);
       setIsAuthenticated(true);
-    } catch (error) {
-      throw error;
+      return response.data;
     }
+    const meResponse = await api.get('/auth/me', { withCredentials: true });
+    setUser(meResponse.data);
+    setIsAuthenticated(true);
+    return meResponse.data;
   };
 
-  // Logout function - clears the HttpOnly cookie
+  const register = async (fullName, email, phone, password) => {
+    const response = await api.post(
+      '/auth/register',
+      { fullName, email, phone, password },
+      { withCredentials: true }
+    );
+    if (response.data?.user) {
+      setUser(response.data.user);
+      setIsAuthenticated(true);
+    }
+    return response.data;
+  };
+
   const logout = async () => {
     try {
-      await axios.post('/api/auth/logout', {}, {
-        withCredentials: true
-      });
-      setUser(null);
-      setIsAuthenticated(false);
-    } catch (error) {
-      // Even if the request fails, clear local state
+      await api.post('/auth/logout', {}, { withCredentials: true });
+    } finally {
       setUser(null);
       setIsAuthenticated(false);
     }
   };
 
   return (
-    <AuthContext.Provider value={{ user, isAuthenticated, login, logout, loading }}>
+    <AuthContext.Provider value={{ user, isAuthenticated, login, register, logout, loading }}>
       {children}
     </AuthContext.Provider>
   );

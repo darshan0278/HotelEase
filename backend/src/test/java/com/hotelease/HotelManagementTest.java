@@ -25,6 +25,7 @@ import org.springframework.transaction.annotation.Transactional;
 import java.math.BigDecimal;
 import java.util.List;
 
+import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.csrf;
 import static org.junit.jupiter.api.Assertions.*;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.*;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.*;
@@ -91,7 +92,7 @@ class HotelManagementTest {
 
     @Test
     void admin_CanCreateHotel() throws Exception {
-        MvcResult result = mockMvc.perform(post("/api/admin/hotels")
+        MvcResult result = mockMvc.perform(post("/api/admin/hotels").with(csrf())
                         .header("Authorization", "Bearer " + adminToken)
                         .contentType(MediaType.APPLICATION_JSON)
                         .content("""
@@ -118,7 +119,7 @@ class HotelManagementTest {
 
     @Test
     void customer_CannotCreateHotel() throws Exception {
-        mockMvc.perform(post("/api/admin/hotels")
+        mockMvc.perform(post("/api/admin/hotels").with(csrf())
                         .header("Authorization", "Bearer " + customerToken)
                         .contentType(MediaType.APPLICATION_JSON)
                         .content("""
@@ -133,7 +134,7 @@ class HotelManagementTest {
 
     @Test
     void unauthenticated_CannotCreateHotel() throws Exception {
-        mockMvc.perform(post("/api/admin/hotels")
+        mockMvc.perform(post("/api/admin/hotels").with(csrf())
                         .contentType(MediaType.APPLICATION_JSON)
                         .content("""
                                 {
@@ -156,7 +157,7 @@ class HotelManagementTest {
                 .isActive(true)
                 .build());
 
-        mockMvc.perform(put("/api/admin/hotels/" + hotel.getId())
+        mockMvc.perform(put("/api/admin/hotels/" + hotel.getId()).with(csrf())
                         .header("Authorization", "Bearer " + adminToken)
                         .contentType(MediaType.APPLICATION_JSON)
                         .content("""
@@ -183,7 +184,7 @@ class HotelManagementTest {
                 .isActive(true)
                 .build());
 
-        mockMvc.perform(delete("/api/admin/hotels/" + hotel.getId())
+        mockMvc.perform(delete("/api/admin/hotels/" + hotel.getId()).with(csrf())
                         .header("Authorization", "Bearer " + adminToken))
                 .andExpect(status().isNoContent());
 
@@ -304,7 +305,7 @@ class HotelManagementTest {
 
     @Test
     void hotel_Validation_RequiredFields() throws Exception {
-        mockMvc.perform(post("/api/admin/hotels")
+        mockMvc.perform(post("/api/admin/hotels").with(csrf())
                         .header("Authorization", "Bearer " + adminToken)
                         .contentType(MediaType.APPLICATION_JSON)
                         .content("""
@@ -319,7 +320,7 @@ class HotelManagementTest {
 
     @Test
     void hotel_Validation_StarRatingRange() throws Exception {
-        mockMvc.perform(post("/api/admin/hotels")
+        mockMvc.perform(post("/api/admin/hotels").with(csrf())
                         .header("Authorization", "Bearer " + adminToken)
                         .contentType(MediaType.APPLICATION_JSON)
                         .content("""
@@ -345,7 +346,7 @@ class HotelManagementTest {
                 .isActive(true)
                 .build());
 
-        MvcResult result = mockMvc.perform(post("/api/admin/hotels/" + hotel.getId() + "/rooms")
+        MvcResult result = mockMvc.perform(post("/api/admin/rooms/" + hotel.getId()).with(csrf())
                         .header("Authorization", "Bearer " + adminToken)
                         .contentType(MediaType.APPLICATION_JSON)
                         .content("""
@@ -382,7 +383,7 @@ class HotelManagementTest {
                 .isActive(true)
                 .build());
 
-        mockMvc.perform(post("/api/admin/hotels/" + hotel.getId() + "/rooms")
+        mockMvc.perform(post("/api/admin/rooms/" + hotel.getId()).with(csrf())
                         .header("Authorization", "Bearer " + adminToken)
                         .contentType(MediaType.APPLICATION_JSON)
                         .content("""
@@ -404,7 +405,7 @@ class HotelManagementTest {
                 .isActive(true)
                 .build());
 
-        mockMvc.perform(post("/api/admin/hotels/" + hotel.getId() + "/rooms")
+        mockMvc.perform(post("/api/admin/rooms/" + hotel.getId()).with(csrf())
                         .header("Authorization", "Bearer " + adminToken)
                         .contentType(MediaType.APPLICATION_JSON)
                         .content("""
@@ -437,12 +438,13 @@ class HotelManagementTest {
                 .isActive(true)
                 .build());
 
-        mockMvc.perform(put("/api/admin/hotels/" + hotel.getId() + "/rooms/" + room.getId())
+        mockMvc.perform(put("/api/admin/rooms/" + room.getId()).with(csrf())
                         .header("Authorization", "Bearer " + adminToken)
                         .contentType(MediaType.APPLICATION_JSON)
                         .content("""
                                 {
                                     "name": "Updated Single Room",
+                                    "type": "SINGLE",
                                     "pricePerNight": 6000,
                                     "capacity": 2
                                 }
@@ -473,7 +475,7 @@ class HotelManagementTest {
                 .isActive(true)
                 .build());
 
-        mockMvc.perform(delete("/api/admin/hotels/" + hotel.getId() + "/rooms/" + room.getId())
+        mockMvc.perform(delete("/api/admin/rooms/" + room.getId()).with(csrf())
                         .header("Authorization", "Bearer " + adminToken))
                 .andExpect(status().isNoContent());
 
@@ -594,15 +596,8 @@ class HotelManagementTest {
                 .build());
 
         // Try to access room from hotel2 - should fail
-        mockMvc.perform(put("/api/admin/hotels/" + hotel2.getId() + "/rooms/" + room.getId())
-                        .header("Authorization", "Bearer " + adminToken)
-                        .contentType(MediaType.APPLICATION_JSON)
-                        .content("""
-                                {
-                                    "name": "Hacked"
-                                }
-                                """))
-                .andExpect(status().isBadRequest());
+        mockMvc.perform(get("/api/hotels/" + hotel2.getId() + "/rooms/" + room.getId()))
+                .andExpect(status().isNotFound());
     }
 
     @Test
@@ -615,7 +610,7 @@ class HotelManagementTest {
                 .isActive(true)
                 .build());
 
-        mockMvc.perform(post("/api/admin/hotels/" + hotel.getId() + "/rooms")
+        mockMvc.perform(post("/api/admin/rooms/" + hotel.getId()).with(csrf())
                         .header("Authorization", "Bearer " + customerToken)
                         .contentType(MediaType.APPLICATION_JSON)
                         .content("""

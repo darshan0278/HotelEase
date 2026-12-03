@@ -3,6 +3,8 @@ package com.hotelease.controller.admin;
 import com.hotelease.dto.response.DashboardStats;
 import com.hotelease.entity.BookingStatus;
 import com.hotelease.entity.Role;
+import com.hotelease.entity.PaymentStatus;
+import com.hotelease.repository.PaymentRepository;
 import com.hotelease.repository.BookingRepository;
 import com.hotelease.repository.HotelRepository;
 import com.hotelease.repository.RoomRepository;
@@ -25,6 +27,7 @@ public class DashboardController {
     private final RoomRepository roomRepository;
     private final BookingRepository bookingRepository;
     private final UserRepository userRepository;
+    private final PaymentRepository paymentRepository;
 
     @GetMapping
     public ResponseEntity<DashboardStats> getDashboardStats(Authentication authentication) {
@@ -41,10 +44,7 @@ public class DashboardController {
         long confirmedBookings = bookingRepository.countByStatus(BookingStatus.CONFIRMED);
 
         // Calculate revenue from successful payments
-        double revenue = bookingRepository.findByStatus(BookingStatus.CONFIRMED)
-                .stream()
-                .mapToDouble(b -> b.getTotalPrice() != null ? b.getTotalPrice().doubleValue() : 0.0)
-                .sum();
+        var revenue = paymentRepository.totalByStatus(PaymentStatus.SUCCESS);
 
         DashboardStats stats = new DashboardStats(
                 totalHotels,

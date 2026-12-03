@@ -131,14 +131,14 @@ public class RoomService {
 
     @Transactional(readOnly = true)
     public Page<RoomResponse> filterRoomsByHotel(Long hotelId, Room.RoomType type,
-                                                  BigDecimal minPrice, BigDecimal maxPrice,
+                                                  BigDecimal minPrice, BigDecimal maxPrice, Integer guests,
                                                   Pageable pageable) {
         // Verify hotel exists
         if (!hotelRepository.existsById(hotelId)) {
             throw new ResourceNotFoundException("Hotel", "id", hotelId);
         }
 
-        return roomRepository.filterRooms(hotelId, type, minPrice, maxPrice, pageable)
+        return roomRepository.filterRooms(hotelId, type, minPrice, maxPrice, guests, pageable)
                 .map(RoomResponse::fromEntity);
     }
 

@@ -10,6 +10,7 @@ import com.hotelease.exception.ResourceNotFoundException;
 import com.hotelease.exception.BookingConflictException;
 import com.hotelease.repository.BookingRepository;
 import com.hotelease.repository.RoomRepository;
+import com.hotelease.repository.UserRepository;
 import com.hotelease.repository.HotelRepository;
 import com.hotelease.repository.PaymentRepository;
 import lombok.RequiredArgsConstructor;
@@ -38,13 +39,13 @@ public class BookingService {
     private final HotelRepository hotelRepository;
     private final PaymentRepository paymentRepository;
     private final PaymentService paymentService;
+    private final UserRepository userRepository;
 
     // PENDING booking hold period: 24 hours
     // During this time, the room is "unavailable" but payment is not yet processed
     private static final int PENDING_HOLD_HOURS = 24;
 
     // Max retry attempts for concurrent booking
-    private static final int MAX_BOOKING_RETRIES = 3;
 
     @Transactional(readOnly = true)
     public AvailabilityResponse checkAvailability(Long hotelId, Long roomId,
@@ -80,20 +81,12 @@ public class BookingService {
         }
 
         // Check if room is active
-        if (!room.getIsActive()) {
+        if (!room.getIsActive() || !room.getHotel().getIsActive()) {
             return AvailabilityResponse.unavailable(hotelId, roomId, "Room is not available");
         }
 
         // Count active conflicting bookings against room quantity
-        var conflictingBookings = bookingRepository.findConflictingBookings(
-                roomId, checkIn, checkOut);
-
-        long activeConflicts = conflictingBookings.stream()
-                .filter(b -> b.getStatus() != BookingStatus.PENDING ||
-                        LocalDateTime.now().isBefore(b.getCreatedAt().plusHours(PENDING_HOLD_HOURS)))
-                .count();
-
-        if (room.getQuantity() <= 0 || activeConflicts >= room.getQuantity()) {
+        if (isFullyBooked(room, checkIn, checkOut)) {
             return AvailabilityResponse.unavailable(hotelId, roomId,
                     "Room is already booked for selected dates");
         }
@@ -114,37 +107,6 @@ public class BookingService {
             throw new BookingConflictException("Check-in date cannot be in the past");
         }
 
-        // Retry loop for handling concurrent booking attempts
-        int attempts = 0;
-        while (attempts < MAX_BOOKING_RETRIES) {
-            try {
-                return createBookingWithLock(userId, request);
-            } catch (BookingConflictException e) {
-                // Conflict detected - don't retry, fail fast
-                throw e;
-            } catch (Exception e) {
-                // For optimistic lock failures or deadlocks, retry
-                attempts++;
-                log.warn("Booking attempt {} failed, retrying... ({}/{})", attempts, attempts, MAX_BOOKING_RETRIES, e.getMessage());
-                if (attempts >= MAX_BOOKING_RETRIES) {
-                    throw new BookingConflictException("Unable to complete booking due to concurrent requests. Please try again.");
-                }
-                // Small delay before retry
-                try {
-                    Thread.sleep(50 * attempts);
-                } catch (InterruptedException ie) {
-                    Thread.currentThread().interrupt();
-                    throw new BookingConflictException("Booking interrupted");
-                }
-            }
-        }
-        throw new BookingConflictException("Unable to complete booking. Please try again.");
-    }
-
-    @Transactional(isolation = Isolation.READ_COMMITTED)
-    public BookingResponse createBookingWithLock(Long userId, BookingRequest request) {
-        log.info("Creating booking for user {} for room {}", userId, request.getRoomId());
-
         // 1. Lock the room row using pessimistic lock
         Room room = roomRepository.findByIdForUpdate(request.getRoomId())
                 .orElseThrow(() -> new ResourceNotFoundException("Room", "id", request.getRoomId()));
@@ -153,7 +115,7 @@ public class BookingService {
         // Note: Hotel validation is implicit via room-hotel relationship
 
         // 3. Check if room is active and has capacity
-        if (!room.getIsActive()) {
+        if (!room.getIsActive() || !room.getHotel().getIsActive()) {
             throw new BookingConflictException("Selected room is not available");
         }
         if (request.getGuests() > room.getCapacity()) {
@@ -169,15 +131,7 @@ public class BookingService {
         }
 
         // 5. Check for overlapping bookings WITH LOCK HELD against room quantity
-        var conflictingBookings = bookingRepository.findConflictingBookings(
-                request.getRoomId(), request.getCheckIn(), request.getCheckOut());
-
-        long activeConflicts = conflictingBookings.stream()
-                .filter(b -> b.getStatus() != BookingStatus.PENDING ||
-                        LocalDateTime.now().isBefore(b.getCreatedAt().plusHours(PENDING_HOLD_HOURS)))
-                .count();
-
-        if (room.getQuantity() <= 0 || activeConflicts >= room.getQuantity()) {
+        if (isFullyBooked(room, request.getCheckIn(), request.getCheckOut())) {
             throw new BookingConflictException("Room is not available for selected dates");
         }
 
@@ -189,7 +143,7 @@ public class BookingService {
 
         Booking booking = Booking.builder()
                 .bookingReference(bookingRef)
-                .user(com.hotelease.entity.User.builder().id(userId).build())
+                .user(userRepository.getReferenceById(userId))
                 .room(room)
                 .checkIn(request.getCheckIn())
                 .checkOut(request.getCheckOut())
@@ -207,7 +161,7 @@ public class BookingService {
 
     @Transactional
     public BookingResponse confirmBooking(Long bookingId, Long userId) {
-        Booking booking = bookingRepository.findById(bookingId)
+        Booking booking = bookingRepository.findByIdForUpdate(bookingId)
                 .orElseThrow(() -> new ResourceNotFoundException("Booking", "id", bookingId));
 
         if (!booking.getUser().getId().equals(userId)) {
@@ -254,7 +208,7 @@ public class BookingService {
 
     @Transactional
     public BookingResponse cancelBooking(Long bookingId, Long userId, String reason) {
-        Booking booking = bookingRepository.findById(bookingId)
+        Booking booking = bookingRepository.findByIdForUpdate(bookingId)
                 .orElseThrow(() -> new ResourceNotFoundException("Booking", "id", bookingId));
 
         if (!booking.getUser().getId().equals(userId)) {
@@ -282,28 +236,36 @@ public class BookingService {
 
     @Transactional
     public BookingResponse updateBookingStatus(Long bookingId, BookingStatus newStatus, Long adminId) {
-        Booking booking = bookingRepository.findById(bookingId)
+        Booking booking = bookingRepository.findByIdForUpdate(bookingId)
                 .orElseThrow(() -> new ResourceNotFoundException("Booking", "id", bookingId));
 
-        if (booking.getStatus() == BookingStatus.CANCELLED) {
-            throw new IllegalStateException("Cannot change status of cancelled booking");
+        BookingStatus current = booking.getStatus();
+        if (current == newStatus) {
+            return BookingResponse.fromEntity(booking);
         }
-
-        // Don't allow transitioning from PENDING to CONFIRMED if hold expired
-        if (booking.getStatus() == BookingStatus.PENDING && newStatus == BookingStatus.CONFIRMED) {
-            LocalDateTime holdExpiry = booking.getCreatedAt().plusHours(PENDING_HOLD_HOURS);
-            if (LocalDateTime.now().isAfter(holdExpiry)) {
-                throw new IllegalStateException("Booking hold period expired - cannot confirm");
-            }
+        boolean allowed = switch (current) {
+            case PENDING -> newStatus == BookingStatus.CONFIRMED || newStatus == BookingStatus.REJECTED
+                    || newStatus == BookingStatus.CANCELLED;
+            case CONFIRMED -> newStatus == BookingStatus.COMPLETED || newStatus == BookingStatus.CANCELLED;
+            default -> false;
+        };
+        if (!allowed) {
+            throw new IllegalStateException("Cannot change booking from " + current + " to " + newStatus);
+        }
+        if (newStatus == BookingStatus.CONFIRMED
+                && !LocalDateTime.now().isBefore(booking.getCreatedAt().plusHours(PENDING_HOLD_HOURS))) {
+            throw new IllegalStateException("Booking hold period expired - cannot confirm");
+        }
+        if (newStatus == BookingStatus.COMPLETED && LocalDate.now().isBefore(booking.getCheckOut())) {
+            throw new IllegalStateException("The stay can be completed on or after check-out");
         }
 
         booking.setStatus(newStatus);
-        booking = bookingRepository.save(booking);
-
-        if (newStatus == BookingStatus.CONFIRMED) {
-            paymentService.createTestPayment(bookingId, Payment.PaymentMethod.TEST_CARD);
+        if (newStatus == BookingStatus.CANCELLED) {
+            booking.setCancelledAt(LocalDateTime.now());
+            booking.setCancellationReason("Cancelled by administrator");
+            paymentRepository.findByBookingId(bookingId).ifPresent(paymentService::refundPayment);
         }
-
         return BookingResponse.fromEntity(booking);
     }
 
@@ -338,9 +300,32 @@ public class BookingService {
         }
     }
 
+    private boolean isFullyBooked(Room room, LocalDate checkIn, LocalDate checkOut) {
+        if (room.getQuantity() <= 0) {
+            return true;
+        }
+        var changes = new java.util.TreeMap<LocalDate, Integer>();
+        LocalDateTime cutoff = LocalDateTime.now().minusHours(PENDING_HOLD_HOURS);
+        for (Booking booking : bookingRepository.findConflictingBookings(room.getId(), checkIn, checkOut)) {
+            if (booking.getStatus() == BookingStatus.PENDING && !booking.getCreatedAt().isAfter(cutoff)) {
+                continue;
+            }
+            LocalDate start = booking.getCheckIn().isBefore(checkIn) ? checkIn : booking.getCheckIn();
+            LocalDate end = booking.getCheckOut().isAfter(checkOut) ? checkOut : booking.getCheckOut();
+            changes.merge(start, 1, Integer::sum);
+            changes.merge(end, -1, Integer::sum);
+        }
+        int occupied = 0;
+        for (int change : changes.values()) {
+            occupied += change;
+            if (occupied >= room.getQuantity()) {
+                return true;
+            }
+        }
+        return false;
+    }
+
     private String generateBookingReference() {
-        String timestamp = java.time.LocalDate.now().toString().replace("-", "");
-        String random = UUID.randomUUID().toString().substring(0, 8).toUpperCase();
-        return "HTL-" + timestamp + "-" + random;
+        return "HTL-" + UUID.randomUUID().toString().replace("-", "").substring(0, 16).toUpperCase(java.util.Locale.ROOT);
     }
 }

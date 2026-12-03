@@ -20,6 +20,7 @@ import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.MvcResult;
 import org.springframework.transaction.annotation.Transactional;
 
+import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.csrf;
 import static org.junit.jupiter.api.Assertions.*;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.*;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.*;
@@ -56,7 +57,7 @@ class AuthControllerTest {
                 .phone("+1234567890")
                 .build();
 
-        MvcResult result = mockMvc.perform(post("/api/auth/register")
+        MvcResult result = mockMvc.perform(post("/api/auth/register").with(csrf())
                         .contentType(MediaType.APPLICATION_JSON)
                         .content("""
                                 {
@@ -97,7 +98,7 @@ class AuthControllerTest {
         userRepository.save(existing);
 
         // Try to register with same email
-        mockMvc.perform(post("/api/auth/register")
+        mockMvc.perform(post("/api/auth/register").with(csrf())
                         .contentType(MediaType.APPLICATION_JSON)
                         .content("""
                                 {
@@ -112,7 +113,7 @@ class AuthControllerTest {
 
     @Test
     void register_InvalidEmail_Fails() throws Exception {
-        mockMvc.perform(post("/api/auth/register")
+        mockMvc.perform(post("/api/auth/register").with(csrf())
                         .contentType(MediaType.APPLICATION_JSON)
                         .content("""
                                 {
@@ -126,7 +127,7 @@ class AuthControllerTest {
 
     @Test
     void register_ShortPassword_Fails() throws Exception {
-        mockMvc.perform(post("/api/auth/register")
+        mockMvc.perform(post("/api/auth/register").with(csrf())
                         .contentType(MediaType.APPLICATION_JSON)
                         .content("""
                                 {
@@ -140,7 +141,7 @@ class AuthControllerTest {
 
     @Test
     void register_BlankFields_Fails() throws Exception {
-        mockMvc.perform(post("/api/auth/register")
+        mockMvc.perform(post("/api/auth/register").with(csrf())
                         .contentType(MediaType.APPLICATION_JSON)
                         .content("""
                                 {
@@ -166,7 +167,7 @@ class AuthControllerTest {
         userRepository.save(user);
 
         // Login
-        MvcResult result = mockMvc.perform(post("/api/auth/login")
+        MvcResult result = mockMvc.perform(post("/api/auth/login").with(csrf())
                         .contentType(MediaType.APPLICATION_JSON)
                         .content("""
                                 {
@@ -199,7 +200,7 @@ class AuthControllerTest {
                 .build();
         userRepository.save(user);
 
-        mockMvc.perform(post("/api/auth/login")
+        mockMvc.perform(post("/api/auth/login").with(csrf())
                         .contentType(MediaType.APPLICATION_JSON)
                         .content("""
                                 {
@@ -213,7 +214,7 @@ class AuthControllerTest {
 
     @Test
     void login_NonExistentUser_Fails() throws Exception {
-        mockMvc.perform(post("/api/auth/login")
+        mockMvc.perform(post("/api/auth/login").with(csrf())
                         .contentType(MediaType.APPLICATION_JSON)
                         .content("""
                                 {
@@ -237,7 +238,7 @@ class AuthControllerTest {
                 .build();
         userRepository.save(user);
 
-        mockMvc.perform(post("/api/auth/login")
+        mockMvc.perform(post("/api/auth/login").with(csrf())
                         .contentType(MediaType.APPLICATION_JSON)
                         .content("""
                                 {
@@ -262,7 +263,7 @@ class AuthControllerTest {
 
         String token = jwtUtil.generateAccessToken(user);
 
-        mockMvc.perform(post("/api/auth/logout")
+        mockMvc.perform(post("/api/auth/logout").with(csrf())
                         .header("Authorization", "Bearer " + token))
                 .andExpect(status().isOk());
     }
@@ -307,7 +308,7 @@ class AuthControllerTest {
                 .fullName("Hash Test")
                 .build();
 
-        mockMvc.perform(post("/api/auth/register")
+        mockMvc.perform(post("/api/auth/register").with(csrf())
                         .contentType(MediaType.APPLICATION_JSON)
                         .content("""
                                 {
@@ -344,7 +345,8 @@ class AuthControllerTest {
 
         // Validate tokens
         assertTrue(jwtUtil.validateToken(accessToken));
-        assertTrue(jwtUtil.validateToken(refreshToken));
+        assertFalse(jwtUtil.validateToken(refreshToken));
+        assertTrue(jwtUtil.validateRefreshToken(refreshToken));
 
         // Extract username
         assertEquals("jwt@example.com", jwtUtil.getUsernameFromToken(accessToken));
@@ -363,7 +365,7 @@ class AuthControllerTest {
     @Test
     void registration_CannotAssignAdminRole() throws Exception {
         // Try to register with ADMIN role (should be ignored)
-        mockMvc.perform(post("/api/auth/register")
+        mockMvc.perform(post("/api/auth/register").with(csrf())
                         .contentType(MediaType.APPLICATION_JSON)
                         .content("""
                                 {
@@ -396,7 +398,7 @@ class AuthControllerTest {
         String token = jwtUtil.generateAccessToken(user);
 
         // Try to access admin endpoint
-        mockMvc.perform(get("/api/admin/test")
+        mockMvc.perform(get("/api/admin/dashboard")
                         .header("Authorization", "Bearer " + token))
                 .andExpect(status().isForbidden());
     }
@@ -417,9 +419,9 @@ class AuthControllerTest {
 
         // This endpoint doesn't exist but would return 404 not 403 if role check passes
         // We can test authorization by checking that it's not 403
-        mockMvc.perform(get("/api/admin/test")
+        mockMvc.perform(get("/api/admin/dashboard")
                         .header("Authorization", "Bearer " + token))
-                .andExpect(status().isNotFound()); // 404 means auth passed, endpoint doesn't exist
+                .andExpect(status().isOk()); // 404 means auth passed, endpoint doesn't exist
     }
 
     @Test

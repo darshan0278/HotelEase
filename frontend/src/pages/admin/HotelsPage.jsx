@@ -1,12 +1,7 @@
 import React, { useState, useEffect } from 'react';
 import { useAuth } from '../../context/AuthContext';
 import { api } from '../../services/api';
-import { HotelResponse } from '../../dto/response/HotelResponse';
-import { HotelRequest } from '../../dto/request/HotelRequest';
-import { HotelCard } from '../../components/HotelCard';
-import { Button } from 'react-bootstrap';
-import { FormGroup, FormLabel, Row, Col, Input, Alert } from 'react-bootstrap';
-import { FaPlus, FaEdit, FaTrash, FaSearch } from 'react-icons/fa';
+import { FaPlus, FaEdit, FaTrash, FaTimes } from 'react-icons/fa';
 
 const HotelsPage = () => {
   const { isAuthenticated } = useAuth();
@@ -105,7 +100,7 @@ const HotelsPage = () => {
     if (!window.confirm('Are you sure you want to deactivate this hotel?')) return;
 
     try {
-      await api.hotels.deactivate(hotelId);
+      await api.hotels.delete(hotelId);
       setHotels(hotels.filter(h => h.id !== hotelId));
     } catch (err) {
       alert('Failed to deactivate hotel');
@@ -117,6 +112,7 @@ const HotelsPage = () => {
   }
 
   return (
+    <>
     <div className="space-y-6">
       <div className="flex items-center justify-between">
         <div>
@@ -156,7 +152,6 @@ const HotelsPage = () => {
             value={search}
             onChange={(e) => setSearch(e.target.value)}
             className="w-full md:w-1/3 px-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-primary focus:border-primary"
-            placeholder="Search hotels..."
           />
         </div>
 
@@ -243,7 +238,7 @@ const HotelsPage = () => {
             </button>
           </div>
         </div>
-      </table>
+      </div>
     </div>
 
     {/* Add/Edit Modal */}
@@ -403,6 +398,7 @@ const HotelsPage = () => {
         </div>
       </div>
     )}
+    </>
   );
 };
 

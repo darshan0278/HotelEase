@@ -9,11 +9,11 @@ spring:
     url: jdbc:tc:mysql:8.0:///hoteleas_test_db
     username: root
     password: test
-    driver-class-name: com.mysql.cj.jdbc.Driver
+    driver-class-name: org.testcontainers.jdbc.ContainerDatabaseDriver
 
   jpa:
     hibernate:
-      ddl-auto: create-drop
+      ddl-auto: validate
     show-sql: false
     properties:
       hibernate:
@@ -21,7 +21,7 @@ spring:
         dialect: org.hibernate.dialect.MySQLDialect
 
   flyway:
-    enabled: false  # Use Hibernate DDL for tests
+    enabled: true
 
 # JWT Configuration for tests
 jwt:

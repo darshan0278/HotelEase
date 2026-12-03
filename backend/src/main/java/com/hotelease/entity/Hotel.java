@@ -52,6 +52,7 @@ public class Hotel extends BaseEntity {
     @Min(1)
     @Max(5)
     @Column(name = "star_rating")
+    @org.hibernate.annotations.JdbcTypeCode(org.hibernate.type.SqlTypes.TINYINT)
     private Integer starRating;
 
     @Size(max = 20)

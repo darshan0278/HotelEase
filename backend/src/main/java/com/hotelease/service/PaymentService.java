@@ -29,16 +29,11 @@ public class PaymentService {
     // PENDING booking hold period (must match BookingService)
     private static final int PENDING_HOLD_HOURS = 24;
 
-    // Test card prefixes for simulation
-    private static final String[] TEST_CARD_PREFIXES = {
-            "41111111", "42424242", "43333333" // Visa/MC test prefixes
-    };
-
     private final SecureRandom random = new SecureRandom();
 
     @Transactional
     public PaymentResponse createTestPayment(Long bookingId, Payment.PaymentMethod method) {
-        Booking booking = bookingRepository.findById(bookingId)
+        Booking booking = bookingRepository.findByIdForUpdate(bookingId)
                 .orElseThrow(() -> new ResourceNotFoundException("Booking", "id", bookingId));
 
         if (booking.getStatus() == BookingStatus.CANCELLED) {
@@ -78,7 +73,7 @@ public class PaymentService {
 
     @Transactional
     public PaymentResponse processTestPayment(Long bookingId, PaymentRequest request) {
-        Booking booking = bookingRepository.findById(bookingId)
+        Booking booking = bookingRepository.findByIdForUpdate(bookingId)
                 .orElseThrow(() -> new ResourceNotFoundException("Booking", "id", bookingId));
 
         // Verify booking status before processing payment
@@ -98,18 +93,21 @@ public class PaymentService {
             throw new IllegalStateException("Payment already processed");
         }
 
-        Payment.PaymentMethod method = Payment.PaymentMethod.valueOf(request.getMethod().name());
-        boolean success = simulatePayment(request.getTestCardNumber(), method);
+        if (!payment.getMethod().name().equals(request.getMethod().name())) {
+            throw new IllegalArgumentException("Payment method does not match the initiated payment");
+        }
+        boolean success = request.getOutcome() == PaymentRequest.Outcome.APPROVED;
 
         if (success) {
             payment.setStatus(PaymentStatus.SUCCESS);
             payment.setTransactionId(generateTransactionId());
             payment.setPaidAt(LocalDateTime.now());
+            payment.setFailureReason(null);
             payment.setGatewayResponse("{\"approved\": true, \"authCode\": \"TEST001\"}");
             log.info("Payment SUCCESS for booking {} with transaction {}", bookingId, payment.getTransactionId());
         } else {
             payment.setStatus(PaymentStatus.FAILED);
-            payment.setFailureReason("Test card declined");
+            payment.setFailureReason("Simulated payment declined");
             payment.setGatewayResponse("{\"approved\": false, \"responseCode\": \"51\"}");
             log.info("Payment FAILED for booking {}", bookingId);
         }
@@ -118,7 +116,6 @@ public class PaymentService {
 
         // If payment successful, confirm the booking
         if (success) {
-            booking = bookingRepository.findById(bookingId).orElseThrow();
             booking.setStatus(BookingStatus.CONFIRMED);
             bookingRepository.save(booking);
             log.info("Booking {} automatically confirmed after successful payment", bookingId);
@@ -164,39 +161,6 @@ public class PaymentService {
                 .findFirst()
                 .map(PaymentResponse::fromEntity)
                 .orElse(null);
-    }
-
-    // Test-mode payment simulation
-    private boolean simulatePayment(String cardNumber, Payment.PaymentMethod method) {
-        if (cardNumber == null || cardNumber.isEmpty()) {
-            return false;
-        }
-
-        cardNumber = cardNumber.replaceAll("\\s", "");
-
-        // Simulate different outcomes based on card number patterns
-        if (cardNumber.startsWith("41111111")) {
-            // Always succeeds
-            return true;
-        } else if (cardNumber.startsWith("42424242")) {
-            // Always fails
-            return false;
-        } else if (cardNumber.startsWith("43333333")) {
-            // Random success/failure
-            return random.nextBoolean();
-        } else {
-            // Default: simulate based on method
-            switch (method) {
-                case TEST_CARD:
-                    return true;
-                case TEST_UPI:
-                    return random.nextDouble() > 0.2; // 80% success
-                case TEST_WALLET:
-                    return true;
-                default:
-                    return false;
-            }
-        }
     }
 
     private String generateTransactionId() {

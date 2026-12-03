@@ -46,6 +46,7 @@ public class Room extends BaseEntity {
     @Max(10)
     @Column(name = "capacity", nullable = false)
     @Builder.Default
+    @org.hibernate.annotations.JdbcTypeCode(org.hibernate.type.SqlTypes.TINYINT)
     private Integer capacity = 1;
 
     @Min(0)

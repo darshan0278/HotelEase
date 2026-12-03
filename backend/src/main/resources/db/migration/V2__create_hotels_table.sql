@@ -1,0 +1,26 @@
+CREATE TABLE hotels (
+    id BIGINT AUTO_INCREMENT PRIMARY KEY,
+    name VARCHAR(200) NOT NULL,
+    description TEXT,
+    address VARCHAR(500) NOT NULL,
+    city VARCHAR(100) NOT NULL,
+    country VARCHAR(100) NOT NULL DEFAULT 'India',
+    latitude DECIMAL(10, 8),
+    longitude DECIMAL(11, 8),
+    star_rating TINYINT UNSIGNED CHECK (star_rating BETWEEN 1 AND 5),
+    phone VARCHAR(20),
+    email VARCHAR(255),
+    website VARCHAR(255),
+    check_in_time TIME NOT NULL DEFAULT '14:00:00',
+    check_out_time TIME NOT NULL DEFAULT '11:00:00',
+    cancellation_policy TEXT,
+    is_active BOOLEAN NOT NULL DEFAULT TRUE,
+    created_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    updated_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+
+    INDEX idx_hotels_city (city),
+    INDEX idx_hotels_active (is_active),
+    INDEX idx_hotels_star_rating (star_rating),
+    INDEX idx_hotels_location (latitude, longitude),
+    FULLTEXT idx_hotels_search (name, description, address, city)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
