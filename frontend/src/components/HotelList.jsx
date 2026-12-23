@@ -1,4 +1,5 @@
 import React, { useState, useEffect } from 'react';
+import { FiSearch } from 'react-icons/fi';
 import HotelCard from './HotelCard';
 import { hotelApi } from '../services/api';
 
@@ -9,6 +10,16 @@ const HotelList = () => {
   const [page, setPage] = useState(0);
   const [last, setLast] = useState(true);
   const [query, setQuery] = useState('');
+
+  const [draft, setDraft] = useState('');
+  const [retry, setRetry] = useState(0);
+
+  function search(value) {
+    setDraft(value);
+    setPage(0);
+    setQuery(value.trim());
+    setRetry(count => count + 1);
+  }
 
   useEffect(() => {
     let ignore = false;
@@ -33,23 +44,38 @@ const HotelList = () => {
     return () => {
       ignore = true;
     };
-  }, [page, query]);
+  }, [page, query, retry]);
 
   return (
-    <div className="container py-4 space-y-4">
-      <div className="flex items-center justify-between mb-4">
-        <h2 className="text-2xl font-semibold text-primary">Explore Hotels</h2>
+    <main className="stays">
+      <header className="stay-hero">
+        <svg viewBox="0 0 640 350" aria-hidden="true">
+          <circle cx="423" cy="126" r="85" fill="#ffce80"/>
+          <path fill="#80aba0" d="M0 280Q185 40 360 165T680 70V350H0Z"/>
+          <path fill="#487d77" d="M0 290Q160 228 312 252T660 120V350H0Z"/>
+          <path fill="#f6d09e" d="M350 310V155H470V310M467 310V99H568V310"/>
+          <path fill="#cd754d" d="M330 155L408 106L488 155M450 99L518 51L586 99"/>
+          {[374,414,487,527].map(x => (
+            <path key={x} fill="#215053" d={`M${x} 216v-29a11 11 0 0 1 22 0v29z m0 70v-29a11 11 0 0 1 22 0v29z`}/>
+          ))}
+          <path fill="#174944" d="M0 350Q240 250 440 293T660 208V350Z"/>
+          {[308,333,590,615].map((x,i) => (
+            <ellipse key={x} cx={x} cy="242" rx="15" ry={i%2 ? 66 : 94} fill="#174944"/>
+          ))}
+        </svg>
+        <h1>Find your next stay</h1>
+        <form role="search" onSubmit={event => { event.preventDefault(); search(draft); }}>
+          <FiSearch aria-hidden="true"/>
+          <label className="visually-hidden" htmlFor="hotel-search">Hotel name or city</label>
+          <input id="hotel-search" type="search" name="query" placeholder="Hotel name or city"
+            value={draft} onChange={event => setDraft(event.target.value)} />
+          <button>Search</button>
+        </form>
+      </header>
+      <div className="stay-heading">
+        <h2>{query ? 'Results for “' + query + '”' : 'Explore Hotels'}</h2>
+        {query && <button onClick={() => search('')}>Clear search</button>}
       </div>
-
-      <form className="d-flex flex-wrap gap-2" onSubmit={(event) => {
-        event.preventDefault();
-        setPage(0);
-        setQuery(new FormData(event.currentTarget).get('query').trim());
-      }}>
-        <label className="visually-hidden" htmlFor="hotel-search">Hotel name or city</label>
-        <input id="hotel-search" className="form-control w-auto" name="query" placeholder="Hotel name or city" />
-        <button className="btn btn-primary">Search</button>
-      </form>
 
       {loading && (
         <div className="animate-pulse rounded-md h-48 bg-gray-100 p-4 text-center text-gray-500">
@@ -59,7 +85,7 @@ const HotelList = () => {
 
       {error && (
         <div className="alert alert-warning">
-          <p className="mb-0">{error}</p>
+          <p className="mb-0">{error}</p><button className="btn btn-link" onClick={() => setRetry(n => n + 1)}>Try again</button>
         </div>
       )}
 
@@ -69,11 +95,11 @@ const HotelList = () => {
         </div>
       )}
 
-      <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
+      {!loading && !error && <div className="stay-grid">
         {hotels.map((hotel) => (
           <HotelCard key={hotel.id} hotel={hotel} />
         ))}
-      </div>
+      </div>}
 
       {!loading && !error && (page > 0 || !last) && (
         <div className="d-flex gap-2">
@@ -81,7 +107,7 @@ const HotelList = () => {
           <button className="btn btn-outline-primary" disabled={last} onClick={() => setPage(page + 1)}>Next</button>
         </div>
       )}
-    </div>
+    </main>
   );
 };
 
