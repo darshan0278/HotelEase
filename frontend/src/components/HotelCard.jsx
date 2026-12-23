@@ -1,33 +1,48 @@
 import React from 'react';
 import { Link } from 'react-router-dom';
-import RatingDisplay from './RatingDisplay';
+import { FiArrowUpRight, FiMapPin } from 'react-icons/fi';
 
-const HotelCard = ({ hotel }) => {
+const palettes = [
+  ['#f9cfac', '#cb7554', '#873e35', '#fce3b9'],
+  ['#bddedc', '#548f8a', '#194c51', '#ffe0a4'],
+  ['#e3d6e7', '#937493', '#483d62', '#ffce9b'],
+];
+
+function Postcard({ id }) {
+  const variant = Number(id) % palettes.length || 0;
+  const [sky, hill, ink, wall] = palettes[variant];
   return (
-    <div className="bg-white rounded-lg shadow-sm overflow-hidden transition-transform duration-200 hover:shadow-md">
-      <div className="relative">
-        <div className="h-48 bg-gradient-to-b from-gray-100 to-gray-200 flex items-center justify-center">
-          <span className="text-4xl">🏨</span>
-        </div>
-
-        {hotel.starRating != null && (
-          <div className="absolute bottom-2 left-2 bg-black/60 px-2 py-1 rounded">
-            <span className="text-sm font-medium text-white">{hotel.starRating}★</span>
-          </div>
-        )}
-      </div>
-
-      <div className="p-4">
-        <h3 className="text-lg font-medium truncate"><Link to={'/hotels/' + hotel.id}>{hotel.name}</Link></h3>
-        <p className="text-sm text-gray-500 line-clamp-2">{hotel.description}</p>
-
-        <div className="mt-3 flex items-center justify-between">
-          <span className="text-sm text-gray-500">{hotel.city}</span>
-          <RatingDisplay rating={hotel.starRating || 0} />
-        </div>
-      </div>
-    </div>
+    <svg viewBox="0 0 360 166" aria-hidden="true" style={{ background: sky }}>
+      <circle cx={variant === 1 ? 280 : 72} cy="58" r="36" fill="#fff2ce"/>
+      <path fill={hill} d="M0 114L86 73L143 108L288 36L360 74V166H0Z"/>
+      {[0,1,2].map(i => {
+        const y = 40 + ((i + variant) % 3) * 21;
+        return (
+          <g key={i} transform={`translate(${93 + i*58} ${y})`}>
+            <rect width="58" height="130" fill={wall}/>
+            <path d="M-5 0L29 -20L63 0Z" fill={ink}/>
+            {[10,34].map(x => <path key={x} fill={ink}
+              d={`M${x} 36V20a7 7 0 0 1 14 0v16z m0 40V60a7 7 0 0 1 14 0v16z`}/>)}
+          </g>
+        );
+      })}
+      <path fill={ink} d="M0 97Q60 107 131 146Q281 167 360 93V166H0Z"/>
+      {[53,76,276,306].map((x,i) => <ellipse key={x} cx={x} cy="112" rx="12" ry={i%2 ? 40 : 57} fill={ink}/>)}
+    </svg>
   );
-};
+}
 
-export default HotelCard;
+export default function HotelCard({ hotel }) {
+  return (
+    <article className="stay-card">
+      <Postcard id={hotel.id}/>
+      <div>
+        <small><FiMapPin aria-hidden="true"/> {hotel.city}
+          {hotel.starRating != null && <strong>★ {hotel.starRating}</strong>}
+        </small>
+        <h3><Link to={'/hotels/' + hotel.id}>{hotel.name}</Link><FiArrowUpRight aria-hidden="true"/></h3>
+        <p>{hotel.description}</p>
+      </div>
+    </article>
+  );
+}
